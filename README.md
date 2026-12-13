@@ -53,6 +53,7 @@ carelink/
 │   └── package.json
 ├── frontend/
 │   ├── public/
+│   ├── screenshots/                    # Application UI screenshots
 │   ├── src/
 │   │   ├── api/client.js               # Fetch API wrapper with Bearer token handling
 │   │   ├── components/                 # Layout, StatusBadge, ModalShell, ConfirmDialog, FeedbackStates, PrescriptionFormModal, PrescriptionItemsList
@@ -172,4 +173,33 @@ cd frontend
 npm test -- --watchAll=false
 npm run build
 ```
+
+---
+
+## Screenshots
+
+### Sign-In Portal
+![CareLink Sign-In Portal](frontend/screenshots/sigin.png)
+
+### Admin Dashboard
+![Admin Dashboard](frontend/screenshots/admin%20page.png)
+
+### Staff & Doctor Accounts Management
+![Staff and Doctor Accounts Management](frontend/screenshots/accounts%20page.png)
+
+### Staff Operations Dashboard
+![Staff Operations Dashboard](frontend/screenshots/staff%20page.png)
+
+### Doctor Workspace
+![Doctor Workspace](frontend/screenshots/doctor%20page.png)
+
+### Clinical Notes & Vitals
+![Clinical Notes and Vitals](frontend/screenshots/clinical%20notes%20page.png)
+
+### Patient Health Record Portal
+![Patient Health Record Portal](frontend/screenshots/patient%20page.png)
+
+### Patient Health Record — Appointments & Medications
+![Patient Appointments and Medications](frontend/screenshots/health%20record%20page.png)
+
 
