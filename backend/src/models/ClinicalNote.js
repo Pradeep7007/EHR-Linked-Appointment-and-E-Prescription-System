@@ -56,3 +56,4 @@ const clinicalNoteSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model('ClinicalNote', clinicalNoteSchema);
+

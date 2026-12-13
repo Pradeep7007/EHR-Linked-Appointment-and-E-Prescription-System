@@ -33,3 +33,4 @@ export const api = {
   patch: (endpoint, body) => apiRequest(endpoint, { method: 'PATCH', body: JSON.stringify(body) }),
   delete: (endpoint) => apiRequest(endpoint, { method: 'DELETE' }),
 };
+

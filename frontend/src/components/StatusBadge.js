@@ -19,3 +19,4 @@ export default function StatusBadge({ status }) {
   const tone = STATUS_MAP[status] || 'badge-slate';
   return <span className={`badge ${tone}`}>{status || 'unknown'}</span>;
 }
+

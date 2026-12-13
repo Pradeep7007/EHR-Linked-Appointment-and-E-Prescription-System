@@ -15,3 +15,4 @@ const seedIfEmpty = require('./seedData');
     process.exit(1);
   }
 })();
+

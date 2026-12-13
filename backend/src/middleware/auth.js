@@ -31,3 +31,4 @@ const authorize = (...roles) => (req, res, next) => {
 };
 
 module.exports = { protect, authorize };
+
