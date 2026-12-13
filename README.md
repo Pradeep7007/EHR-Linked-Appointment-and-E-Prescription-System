@@ -204,4 +204,28 @@ npm run build
 ### Patient Health Record — Appointments & Medications
 ![Patient Appointments and Medications](frontend/screenshots/health%20record%20page.png)
 
+---
+
+## 8. AI Development Experience – Code0
+
+During the development of CareLink, I used the Code0 VS Code extension as an AI-assisted development tool to support feature implementation, UI development, debugging and code optimization. It helped me reduce development time, understand implementation approaches and identify potential issues.
+
+I independently reviewed the generated suggestions, modified the code according to the project requirements and verified the functionality. Code0 was used as a development assistant while maintaining my own understanding of the application architecture, business logic and technical decisions.
+
+---
+
+## 9. Specific Tasks Where Code0 Was Used
+
+**1. Authentication and Role-Based Access Control**
+
+Used Code0 to assist in implementing authentication and role-based authorization for Admin, Staff, Doctor and Patient. It helped refine the controlled account creation workflow and protected routes. I independently reviewed the permission logic and verified that users could access only their authorized functionalities.
+
+**2. UI Development and Responsive Design**
+
+Used Code0 to improve React components, Bootstrap layouts, navigation, forms and role-based dashboards. It assisted in creating a professional and responsive healthcare interface. I reviewed the design suggestions, customized the styling and verified usability across different screen sizes.
+
+**3. Debugging and Code Refactoring**
+
+Used Code0 to identify dependency-related issues, troubleshoot application errors and improve code structure. It provided suggestions for resolving errors, removing redundant code and improving maintainability. I independently analyzed the suggested solutions and tested the affected functionality before accepting the changes.
+
 
