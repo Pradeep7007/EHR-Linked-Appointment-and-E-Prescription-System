@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Calendar, FileText, Pill, Users } from 'lucide-react';
 import { api } from '../api/client';
 import StatusBadge from '../components/StatusBadge';
+import { ErrorAlert, LoadingState } from '../components/FeedbackStates';
 
 export default function DoctorDashboardPage() {
   const [data, setData] = useState(null);
@@ -17,90 +17,52 @@ export default function DoctorDashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="card p-4">Loading physician workspace...</div>;
-  if (error) return <div className="alert alert-danger">{error}</div>;
+  if (loading) return <LoadingState message="Loading physician workspace..." />;
+  if (error) return <ErrorAlert message={error} />;
 
   const { stats, upcomingAppointments, recentNotes, criticalPatientsList } = data;
 
   return (
-    <div className="d-grid gap-4">
-      <div className="row g-3">
-        <div className="col-sm-6 col-xl-3">
-          <div className="card shadow-sm border-0 p-3 h-100">
-            <div className="d-flex justify-content-between align-items-start">
-              <div>
-                <div className="text-uppercase text-muted small fw-bold">Total Patients</div>
-                <div className="fs-2 fw-bold mt-1">{stats.totalPatients}</div>
-                <div className="text-muted small">Registered in EHR</div>
-              </div>
-              <div className="p-2 rounded bg-success bg-opacity-10 text-success">
-                <Users size={22} />
-              </div>
-            </div>
-          </div>
+    <div className="d-grid gap-3">
+      <div className="cl-stat-strip">
+        <div className="cl-stat-cell">
+          <div className="cl-stat-label">Patients</div>
+          <div className="cl-stat-value">{stats.totalPatients}</div>
+          <div className="cl-stat-note">Total active charts</div>
         </div>
-
-        <div className="col-sm-6 col-xl-3">
-          <div className="card shadow-sm border-0 p-3 h-100">
-            <div className="d-flex justify-content-between align-items-start">
-              <div>
-                <div className="text-uppercase text-muted small fw-bold">Critical / Inpatient</div>
-                <div className="fs-2 fw-bold mt-1">{stats.criticalPatients}</div>
-                <div className="text-danger small">Requires monitoring</div>
-              </div>
-              <div className="p-2 rounded bg-danger bg-opacity-10 text-danger">
-                <AlertTriangle size={22} />
-              </div>
-            </div>
-          </div>
+        <div className="cl-stat-cell">
+          <div className="cl-stat-label">Critical / Inpatient</div>
+          <div className="cl-stat-value text-danger">{stats.criticalPatients}</div>
+          <div className="cl-stat-note">Priority monitoring</div>
         </div>
-
-        <div className="col-sm-6 col-xl-3">
-          <div className="card shadow-sm border-0 p-3 h-100">
-            <div className="d-flex justify-content-between align-items-start">
-              <div>
-                <div className="text-uppercase text-muted small fw-bold">Active Visits</div>
-                <div className="fs-2 fw-bold mt-1">{stats.activeAppointments}</div>
-                <div className="text-muted small">Scheduled or in-progress</div>
-              </div>
-              <div className="p-2 rounded bg-info bg-opacity-10 text-info">
-                <Calendar size={22} />
-              </div>
-            </div>
-          </div>
+        <div className="cl-stat-cell">
+          <div className="cl-stat-label">Active Visits</div>
+          <div className="cl-stat-value">{stats.activeAppointments}</div>
+          <div className="cl-stat-note">Scheduled & in-progress</div>
         </div>
-
-        <div className="col-sm-6 col-xl-3">
-          <div className="card shadow-sm border-0 p-3 h-100">
-            <div className="d-flex justify-content-between align-items-start">
-              <div>
-                <div className="text-uppercase text-muted small fw-bold">Active Rx</div>
-                <div className="fs-2 fw-bold mt-1">{stats.activePrescriptions}</div>
-                <div className="text-muted small">{stats.totalNotes} SOAP notes filed</div>
-              </div>
-              <div className="p-2 rounded bg-warning bg-opacity-10 text-warning">
-                <Pill size={22} />
-              </div>
-            </div>
-          </div>
+        <div className="cl-stat-cell">
+          <div className="cl-stat-label">Active Prescriptions</div>
+          <div className="cl-stat-value">{stats.activePrescriptions}</div>
+          <div className="cl-stat-note">{stats.totalNotes} SOAP notes filed</div>
         </div>
       </div>
 
       <div className="row g-3">
-        <div className="col-lg-6">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-              <h3 className="h6 fw-bold mb-0">Upcoming & Active Appointments</h3>
-              <Link to="/appointments" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
-                View All <ArrowRight size={14} />
+        <div className="col-lg-7">
+          <div className="cl-panel h-100">
+            <div className="cl-panel-header">
+              <h2 className="cl-panel-title">Upcoming & Active Appointments</h2>
+              <Link to="/appointments" className="btn btn-sm btn-outline-secondary">
+                View All
               </Link>
             </div>
             <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
-                <thead className="table-light">
+              <table className="table cl-table table-hover align-middle">
+                <thead>
                   <tr>
                     <th>Patient</th>
                     <th>Time</th>
+                    <th>Room</th>
                     <th>Type</th>
                     <th>Status</th>
                   </tr>
@@ -108,7 +70,7 @@ export default function DoctorDashboardPage() {
                 <tbody>
                   {upcomingAppointments.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="text-muted py-3">
+                      <td colSpan={5} className="text-muted py-3">
                         No upcoming appointments.
                       </td>
                     </tr>
@@ -116,14 +78,12 @@ export default function DoctorDashboardPage() {
                     upcomingAppointments.map((appt) => (
                       <tr key={appt._id}>
                         <td>
-                          <Link to={`/patients/${appt.patient?._id}`} className="fw-semibold text-carelink text-decoration-none">
+                          <Link to={`/patients/${appt.patient?._id}`} className="fw-semibold text-decoration-none text-dark">
                             {appt.patient?.firstName} {appt.patient?.lastName}
                           </Link>
-                          <div className="small text-muted">
-                            {appt.doctor?.name} • {appt.room}
-                          </div>
+                          <div className="small text-muted tabular-nums">{appt.patient?.mrn}</div>
                         </td>
-                        <td className="small">
+                        <td className="small tabular-nums">
                           {new Date(appt.scheduledAt).toLocaleString(undefined, {
                             month: 'short',
                             day: 'numeric',
@@ -131,6 +91,7 @@ export default function DoctorDashboardPage() {
                             minute: '2-digit',
                           })}
                         </td>
+                        <td className="small">{appt.room}</td>
                         <td className="text-capitalize small">{appt.type}</td>
                         <td>
                           <StatusBadge status={appt.status} />
@@ -144,78 +105,101 @@ export default function DoctorDashboardPage() {
           </div>
         </div>
 
-        <div className="col-lg-6">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-              <h3 className="h6 fw-bold mb-0">Priority Watchlist</h3>
-              <Link to="/patients" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
-                All Patients <ArrowRight size={14} />
+        <div className="col-lg-5">
+          <div className="cl-panel h-100">
+            <div className="cl-panel-header">
+              <h2 className="cl-panel-title">Priority Watchlist</h2>
+              <Link to="/patients" className="btn btn-sm btn-outline-secondary">
+                All Patients
               </Link>
             </div>
-            <div className="card-body d-grid gap-2">
-              {criticalPatientsList.length === 0 ? (
-                <p className="text-muted small mb-0">No critical or inpatient cases currently.</p>
-              ) : (
-                criticalPatientsList.map((p) => (
-                  <Link
-                    key={p._id}
-                    to={`/patients/${p._id}`}
-                    className="d-flex align-items-center justify-content-between p-3 border rounded text-decoration-none text-dark bg-light"
-                  >
-                    <div>
-                      <div className="fw-bold">
-                        {p.firstName} {p.lastName} <span className="text-muted fw-normal small">({p.mrn})</span>
-                      </div>
-                      <div className="small text-muted">
-                        Conditions: {p.chronicConditions?.join(', ') || 'None listed'}
-                      </div>
-                    </div>
-                    <StatusBadge status={p.status} />
-                  </Link>
-                ))
-              )}
+            <div className="table-responsive">
+              <table className="table cl-table table-hover align-middle">
+                <thead>
+                  <tr>
+                    <th>Patient</th>
+                    <th>Conditions</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {criticalPatientsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="text-muted py-3">
+                        No critical or inpatient cases currently.
+                      </td>
+                    </tr>
+                  ) : (
+                    criticalPatientsList.map((p) => (
+                      <tr key={p._id}>
+                        <td>
+                          <Link to={`/patients/${p._id}`} className="fw-semibold text-decoration-none text-dark">
+                            {p.firstName} {p.lastName}
+                          </Link>
+                          <div className="small text-muted tabular-nums">{p.mrn}</div>
+                        </td>
+                        <td className="small text-secondary">
+                          {p.chronicConditions?.join(', ') || 'None listed'}
+                        </td>
+                        <td>
+                          <StatusBadge status={p.status} />
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="card shadow-sm border-0">
-        <div className="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h3 className="h6 fw-bold mb-0 d-flex align-items-center gap-2">
-            <FileText size={18} className="text-carelink" /> Recent Clinical Encounters
-          </h3>
-          <Link to="/notes" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
-            Open Notes <ArrowRight size={14} />
+      <div className="cl-panel">
+        <div className="cl-panel-header">
+          <h2 className="cl-panel-title">Recent Clinical Encounters</h2>
+          <Link to="/notes" className="btn btn-sm btn-outline-secondary">
+            Open Notes
           </Link>
         </div>
-        <div className="card-body d-grid gap-2">
-          {recentNotes.length === 0 ? (
-            <p className="text-muted small mb-0">No clinical notes recorded yet.</p>
-          ) : (
-            recentNotes.map((note) => (
-              <div key={note._id} className="p-3 border rounded bg-light">
-                <div className="d-flex justify-content-between flex-wrap gap-2">
-                  <div>
-                    <Link to={`/patients/${note.patient?._id}`} className="fw-bold text-carelink text-decoration-none">
-                      {note.patient?.firstName} {note.patient?.lastName}
-                    </Link>
-                    <span className="text-muted small"> • {note.chiefComplaint}</span>
-                  </div>
-                  <span className="small text-muted">
-                    {note.doctor?.name} • {new Date(note.visitDate).toLocaleDateString()}
-                  </span>
-                </div>
-                {note.soap?.assessment && (
-                  <div className="small text-secondary mt-1">
-                    <strong>Assessment:</strong> {note.soap.assessment}
-                  </div>
-                )}
-              </div>
-            ))
-          )}
+        <div className="table-responsive">
+          <table className="table cl-table table-hover align-middle">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Patient</th>
+                <th>Chief Complaint</th>
+                <th>Assessment</th>
+                <th>Author</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentNotes.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="text-muted py-3">
+                    No clinical notes recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                recentNotes.map((note) => (
+                  <tr key={note._id}>
+                    <td className="small tabular-nums text-nowrap">
+                      {new Date(note.visitDate).toLocaleDateString()}
+                    </td>
+                    <td>
+                      <Link to={`/patients/${note.patient?._id}`} className="fw-semibold text-decoration-none text-dark">
+                        {note.patient?.firstName} {note.patient?.lastName}
+                      </Link>
+                    </td>
+                    <td className="small">{note.chiefComplaint}</td>
+                    <td className="small text-secondary">{note.soap?.assessment || '—'}</td>
+                    <td className="small text-nowrap">{note.doctor?.name}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
   );
 }
-

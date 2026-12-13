@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, ClipboardList, UserPlus, Users } from 'lucide-react';
 import { api } from '../api/client';
 import StatusBadge from '../components/StatusBadge';
+import { ErrorAlert, LoadingState } from '../components/FeedbackStates';
 
 export default function StaffDashboardPage() {
   const [data, setData] = useState(null);
@@ -17,92 +17,62 @@ export default function StaffDashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="card p-4">Loading staff operations dashboard...</div>;
-  if (error) return <div className="alert alert-danger">{error}</div>;
+  if (loading) return <LoadingState message="Loading staff desk..." />;
+  if (error) return <ErrorAlert message={error} />;
 
   const { stats, upcomingAppointments } = data;
 
   return (
-    <div className="d-grid gap-4">
-      <div className="row g-3">
-        <div className="col-md-4">
-          <div className="card shadow-sm border-0 p-3 h-100">
-            <div className="d-flex justify-content-between align-items-start">
-              <div>
-                <div className="text-uppercase text-muted small fw-bold">Registered Patients</div>
-                <div className="fs-2 fw-bold mt-1">{stats.totalPatients}</div>
-                <div className="text-muted small">Active EHR records</div>
-              </div>
-              <div className="p-2 rounded bg-primary bg-opacity-10 text-primary">
-                <Users size={22} />
-              </div>
-            </div>
-          </div>
+    <div className="d-grid gap-3">
+      <div className="cl-stat-strip">
+        <div className="cl-stat-cell">
+          <div className="cl-stat-label">Registered Patients</div>
+          <div className="cl-stat-value">{stats.totalPatients}</div>
+          <div className="cl-stat-note">Total charts in system</div>
         </div>
-
-        <div className="col-md-4">
-          <div className="card shadow-sm border-0 p-3 h-100">
-            <div className="d-flex justify-content-between align-items-start">
-              <div>
-                <div className="text-uppercase text-muted small fw-bold">Active Visits</div>
-                <div className="fs-2 fw-bold mt-1">{stats.activeAppointments}</div>
-                <div className="text-muted small">Scheduled & checked-in</div>
-              </div>
-              <div className="p-2 rounded bg-info bg-opacity-10 text-info">
-                <Calendar size={22} />
-              </div>
-            </div>
-          </div>
+        <div className="cl-stat-cell">
+          <div className="cl-stat-label">Active Visits</div>
+          <div className="cl-stat-value">{stats.activeAppointments}</div>
+          <div className="cl-stat-note">Scheduled & checked-in</div>
         </div>
-
-        <div className="col-md-4">
-          <div className="card shadow-sm border-0 p-3 h-100">
-            <div className="d-flex justify-content-between align-items-start">
-              <div>
-                <div className="text-uppercase text-muted small fw-bold">Available Doctors</div>
-                <div className="fs-2 fw-bold mt-1">{stats.totalDoctors}</div>
-                <div className="text-muted small">On clinical roster</div>
-              </div>
-              <div className="p-2 rounded bg-success bg-opacity-10 text-success">
-                <ClipboardList size={22} />
-              </div>
-            </div>
-          </div>
+        <div className="cl-stat-cell">
+          <div className="cl-stat-label">Available Physicians</div>
+          <div className="cl-stat-value">{stats.totalDoctors}</div>
+          <div className="cl-stat-note">Active clinical roster</div>
         </div>
       </div>
 
-      <div className="card shadow-sm border-0">
-        <div className="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-          <div>
-            <h2 className="h5 fw-bold mb-1">Patient Intake & Administrative Desk</h2>
-            <p className="text-muted small mb-0">
-              Create patient portal accounts, maintain patient demographics, and manage check-ins.
-            </p>
-          </div>
-          <div className="d-flex gap-2">
-            <Link to="/patients" className="btn btn-carelink d-inline-flex align-items-center gap-2">
-              <UserPlus size={16} /> Register / Manage Patients
-            </Link>
-            <Link to="/appointments" className="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
-              Appointments <ArrowRight size={16} />
-            </Link>
+      <div className="cl-panel p-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <div className="fw-semibold text-dark">Admissions & Patient Records</div>
+          <div className="small text-muted">
+            Register patient portal accounts, maintain demographics, and coordinate check-ins.
           </div>
         </div>
-      </div>
-
-      <div className="card shadow-sm border-0">
-        <div className="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h3 className="h6 fw-bold mb-0">Front Desk Appointment Queue</h3>
+        <div className="d-flex gap-2">
+          <Link to="/patients" className="btn btn-sm btn-carelink">
+            Register / Manage Patients
+          </Link>
           <Link to="/appointments" className="btn btn-sm btn-outline-secondary">
-            Manage Queue
+            Manage Appointments
+          </Link>
+        </div>
+      </div>
+
+      <div className="cl-panel">
+        <div className="cl-panel-header">
+          <h2 className="cl-panel-title">Front Desk Appointment Queue</h2>
+          <Link to="/appointments" className="btn btn-sm btn-outline-secondary">
+            Open Queue
           </Link>
         </div>
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead className="table-light">
+          <table className="table cl-table table-hover align-middle">
+            <thead>
               <tr>
                 <th>Patient</th>
-                <th>Provider & Room</th>
+                <th>Physician</th>
+                <th>Room</th>
                 <th>Scheduled</th>
                 <th>Status</th>
               </tr>
@@ -110,7 +80,7 @@ export default function StaffDashboardPage() {
             <tbody>
               {upcomingAppointments.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="text-muted py-3">
+                  <td colSpan={5} className="text-muted py-3">
                     No appointments in queue.
                   </td>
                 </tr>
@@ -118,16 +88,14 @@ export default function StaffDashboardPage() {
                 upcomingAppointments.map((appt) => (
                   <tr key={appt._id}>
                     <td>
-                      <Link to={`/patients/${appt.patient?._id}`} className="fw-semibold text-carelink text-decoration-none">
+                      <Link to={`/patients/${appt.patient?._id}`} className="fw-semibold text-decoration-none text-dark">
                         {appt.patient?.firstName} {appt.patient?.lastName}
                       </Link>
-                      <div className="small text-muted">{appt.patient?.mrn}</div>
+                      <div className="small text-muted tabular-nums">{appt.patient?.mrn}</div>
                     </td>
-                    <td>
-                      <div>{appt.doctor?.name}</div>
-                      <div className="small text-muted">{appt.room}</div>
-                    </td>
-                    <td>{new Date(appt.scheduledAt).toLocaleString()}</td>
+                    <td>{appt.doctor?.name}</td>
+                    <td className="small">{appt.room}</td>
+                    <td className="small tabular-nums">{new Date(appt.scheduledAt).toLocaleString()}</td>
                     <td>
                       <StatusBadge status={appt.status} />
                     </td>
@@ -141,4 +109,3 @@ export default function StaffDashboardPage() {
     </div>
   );
 }
-

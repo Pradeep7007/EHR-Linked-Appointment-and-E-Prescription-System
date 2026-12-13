@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FilePlus2, Search, X } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import ModalShell from '../components/ModalShell';
+import { EmptyState, ErrorAlert, LoadingState } from '../components/FeedbackStates';
 
 export default function ClinicalNotesPage() {
   const { user } = useAuth();
@@ -99,63 +101,83 @@ export default function ClinicalNotesPage() {
 
   return (
     <div className="d-grid gap-3">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div className="input-group" style={{ width: 320 }}>
+      <div className="cl-panel p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div className="input-group input-group-sm" style={{ width: 310 }}>
           <span className="input-group-text bg-white">
-            <Search size={16} />
+            <Search size={14} />
           </span>
           <input
             className="form-control"
-            placeholder="Search notes by patient, complaint..."
+            placeholder="Search by patient, complaint, assessment..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         {canAuthor && (
-          <button type="button" className="btn btn-carelink d-inline-flex align-items-center gap-2" onClick={() => setShowModal(true)}>
-            <FilePlus2 size={16} /> New SOAP Note
+          <button
+            type="button"
+            className="btn btn-sm btn-carelink d-inline-flex align-items-center gap-1"
+            onClick={() => setShowModal(true)}
+          >
+            <Plus size={15} /> New SOAP Note
           </button>
         )}
       </div>
 
-      {error && <div className="alert alert-danger mb-0">{error}</div>}
+      <ErrorAlert message={error} onDismiss={() => setError('')} />
 
       {loading ? (
-        <div className="card p-4">Loading clinical notes...</div>
+        <LoadingState message="Loading clinical notes..." />
       ) : filtered.length === 0 ? (
-        <div className="card p-4 text-muted">No clinical encounter notes match your search.</div>
+        <EmptyState
+          title="No clinical notes found"
+          description="No encounter notes match your current search."
+        />
       ) : (
         <div className="d-grid gap-3">
           {filtered.map((n) => (
-            <div key={n._id} className="card shadow-sm border-0 p-3">
+            <div key={n._id} className="cl-panel p-3">
               <div className="d-flex justify-content-between flex-wrap gap-2">
                 <div>
-                  <Link to={`/patients/${n.patient?._id}`} className="fw-bold text-carelink text-decoration-none">
-                    {n.patient?.firstName} {n.patient?.lastName} ({n.patient?.mrn})
+                  <Link to={`/patients/${n.patient?._id}`} className="fw-semibold text-decoration-none text-dark">
+                    {n.patient?.firstName} {n.patient?.lastName}
                   </Link>
-                  <div className="fw-semibold">{n.chiefComplaint}</div>
+                  <span className="small text-muted ms-2 tabular-nums">({n.patient?.mrn})</span>
+                  <div className="small fw-medium text-secondary mt-1">{n.chiefComplaint}</div>
                 </div>
-                <div className="small text-muted text-end">
+                <div className="small text-muted text-md-end tabular-nums">
                   <div>{n.doctor?.name}</div>
                   <div>{new Date(n.visitDate).toLocaleString()}</div>
                 </div>
               </div>
 
               {n.vitals && (
-                <div className="d-flex flex-wrap gap-2 my-2 small">
+                <div className="cl-vital-bar my-2">
                   {n.vitals.bpSystolic && (
-                    <span className="badge text-bg-light border">
-                      BP: {n.vitals.bpSystolic}/{n.vitals.bpDiastolic}
-                    </span>
+                    <div className="cl-vital-item">
+                      <div className="cl-vital-label">BP</div>
+                      <div className="cl-vital-val">
+                        {n.vitals.bpSystolic}/{n.vitals.bpDiastolic}
+                      </div>
+                    </div>
                   )}
                   {n.vitals.heartRate && (
-                    <span className="badge text-bg-light border">HR: {n.vitals.heartRate} bpm</span>
+                    <div className="cl-vital-item">
+                      <div className="cl-vital-label">HR</div>
+                      <div className="cl-vital-val">{n.vitals.heartRate} bpm</div>
+                    </div>
                   )}
                   {n.vitals.temperatureF && (
-                    <span className="badge text-bg-light border">Temp: {n.vitals.temperatureF} °F</span>
+                    <div className="cl-vital-item">
+                      <div className="cl-vital-label">Temp</div>
+                      <div className="cl-vital-val">{n.vitals.temperatureF} °F</div>
+                    </div>
                   )}
                   {n.vitals.oxygenSaturation && (
-                    <span className="badge text-bg-light border">SpO2: {n.vitals.oxygenSaturation}%</span>
+                    <div className="cl-vital-item">
+                      <div className="cl-vital-label">SpO2</div>
+                      <div className="cl-vital-val">{n.vitals.oxygenSaturation}%</div>
+                    </div>
                   )}
                 </div>
               )}
@@ -180,83 +202,121 @@ export default function ClinicalNotesPage() {
       )}
 
       {showModal && canAuthor && (
-        <div className="modal-backdrop-custom">
-          <div className="modal-panel">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <h3 className="h5 fw-bold mb-0">Create Clinical SOAP Note</h3>
+        <ModalShell title="Create Clinical SOAP Note" onClose={() => setShowModal(false)} maxWidth={720}>
+          <form onSubmit={handleCreate} className="row g-3">
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Patient *</label>
+              <select
+                className="form-select"
+                required
+                value={form.patient}
+                onChange={(e) => setForm({ ...form, patient: e.target.value })}
+              >
+                <option value="">Select patient...</option>
+                {patients.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.firstName} {p.lastName} ({p.mrn})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Chief Complaint *</label>
+              <input
+                className="form-control"
+                required
+                value={form.chiefComplaint}
+                onChange={(e) => setForm({ ...form, chiefComplaint: e.target.value })}
+              />
+            </div>
+            <div className="col-12">
+              <div className="cl-form-section">Vital Signs</div>
+            </div>
+            <div className="col-md-3">
+              <label className="form-label small fw-semibold mb-1">BP Systolic</label>
+              <input
+                type="number"
+                className="form-control"
+                value={form.bpSystolic}
+                onChange={(e) => setForm({ ...form, bpSystolic: e.target.value })}
+              />
+            </div>
+            <div className="col-md-3">
+              <label className="form-label small fw-semibold mb-1">BP Diastolic</label>
+              <input
+                type="number"
+                className="form-control"
+                value={form.bpDiastolic}
+                onChange={(e) => setForm({ ...form, bpDiastolic: e.target.value })}
+              />
+            </div>
+            <div className="col-md-3">
+              <label className="form-label small fw-semibold mb-1">Heart Rate</label>
+              <input
+                type="number"
+                className="form-control"
+                value={form.heartRate}
+                onChange={(e) => setForm({ ...form, heartRate: e.target.value })}
+              />
+            </div>
+            <div className="col-md-3">
+              <label className="form-label small fw-semibold mb-1">SpO2 (%)</label>
+              <input
+                type="number"
+                className="form-control"
+                value={form.oxygenSaturation}
+                onChange={(e) => setForm({ ...form, oxygenSaturation: e.target.value })}
+              />
+            </div>
+            <div className="col-12">
+              <div className="cl-form-section">Clinical Documentation</div>
+            </div>
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Subjective</label>
+              <textarea
+                rows={2}
+                className="form-control"
+                value={form.subjective}
+                onChange={(e) => setForm({ ...form, subjective: e.target.value })}
+              />
+            </div>
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Objective</label>
+              <textarea
+                rows={2}
+                className="form-control"
+                value={form.objective}
+                onChange={(e) => setForm({ ...form, objective: e.target.value })}
+              />
+            </div>
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Assessment</label>
+              <textarea
+                rows={2}
+                className="form-control"
+                value={form.assessment}
+                onChange={(e) => setForm({ ...form, assessment: e.target.value })}
+              />
+            </div>
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Plan</label>
+              <textarea
+                rows={2}
+                className="form-control"
+                value={form.plan}
+                onChange={(e) => setForm({ ...form, plan: e.target.value })}
+              />
+            </div>
+            <div className="col-12 d-flex justify-content-end gap-2 pt-2 border-top mt-3">
               <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowModal(false)}>
-                <X size={16} />
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-sm btn-carelink">
+                Save Note
               </button>
             </div>
-            <form onSubmit={handleCreate} className="row g-3">
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Patient *</label>
-                <select className="form-select" required value={form.patient} onChange={(e) => setForm({ ...form, patient: e.target.value })}>
-                  <option value="">Select patient...</option>
-                  {patients.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.firstName} {p.lastName} ({p.mrn})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Chief Complaint *</label>
-                <input
-                  className="form-control"
-                  required
-                  value={form.chiefComplaint}
-                  onChange={(e) => setForm({ ...form, chiefComplaint: e.target.value })}
-                />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold">BP Systolic</label>
-                <input type="number" className="form-control" value={form.bpSystolic} onChange={(e) => setForm({ ...form, bpSystolic: e.target.value })} />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold">BP Diastolic</label>
-                <input type="number" className="form-control" value={form.bpDiastolic} onChange={(e) => setForm({ ...form, bpDiastolic: e.target.value })} />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold">Heart Rate</label>
-                <input type="number" className="form-control" value={form.heartRate} onChange={(e) => setForm({ ...form, heartRate: e.target.value })} />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold">SpO2 (%)</label>
-                <input
-                  type="number"
-                  className="form-control"
-                  value={form.oxygenSaturation}
-                  onChange={(e) => setForm({ ...form, oxygenSaturation: e.target.value })}
-                />
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Subjective</label>
-                <textarea rows={2} className="form-control" value={form.subjective} onChange={(e) => setForm({ ...form, subjective: e.target.value })} />
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Objective</label>
-                <textarea rows={2} className="form-control" value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value })} />
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Assessment</label>
-                <textarea rows={2} className="form-control" value={form.assessment} onChange={(e) => setForm({ ...form, assessment: e.target.value })} />
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Plan</label>
-                <textarea rows={2} className="form-control" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })} />
-              </div>
-              <div className="col-12 d-flex justify-content-end gap-2 pt-2">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-carelink">
-                  Save Note
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </ModalShell>
       )}
     </div>
   );

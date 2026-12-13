@@ -30,8 +30,9 @@ function AppRoutes() {
 
   if (loading) {
     return (
-      <div className="min-vh-100 d-flex align-items-center justify-content-center">
-        Loading CareLink EHR...
+      <div className="min-vh-100 d-flex align-items-center justify-content-center gap-2 text-secondary">
+        <div className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+        <span className="small">Loading CareLink...</span>
       </div>
     );
   }

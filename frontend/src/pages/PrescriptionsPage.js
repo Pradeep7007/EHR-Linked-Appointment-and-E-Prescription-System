@@ -1,9 +1,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, X } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
+import ModalShell from '../components/ModalShell';
+import ConfirmDialog from '../components/ConfirmDialog';
+import { EmptyState, ErrorAlert, LoadingState } from '../components/FeedbackStates';
 
 export default function PrescriptionsPage() {
   const { user } = useAuth();
@@ -13,6 +16,7 @@ export default function PrescriptionsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [discontinueTarget, setDiscontinueTarget] = useState(null);
   const [error, setError] = useState('');
 
   const [form, setForm] = useState({
@@ -73,6 +77,7 @@ export default function PrescriptionsPage() {
   const updateStatus = async (id, status) => {
     try {
       await api.patch(`/prescriptions/${id}/status`, { status });
+      setDiscontinueTarget(null);
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -83,8 +88,8 @@ export default function PrescriptionsPage() {
 
   return (
     <div className="d-grid gap-3">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div className="d-flex gap-1">
+      <div className="cl-panel p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div className="d-flex gap-1 flex-wrap">
           {['all', 'active', 'completed', 'discontinued'].map((s) => (
             <button
               key={s}
@@ -97,58 +102,54 @@ export default function PrescriptionsPage() {
           ))}
         </div>
         {canPrescribe && (
-          <button type="button" className="btn btn-carelink d-inline-flex align-items-center gap-2" onClick={() => setShowModal(true)}>
-            <Plus size={16} /> New Prescription
+          <button
+            type="button"
+            className="btn btn-sm btn-carelink d-inline-flex align-items-center gap-1"
+            onClick={() => setShowModal(true)}
+          >
+            <Plus size={15} /> New Prescription
           </button>
         )}
       </div>
 
-      {error && <div className="alert alert-danger mb-0">{error}</div>}
+      <ErrorAlert message={error} onDismiss={() => setError('')} />
 
-      <div className="card shadow-sm border-0">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Patient</th>
-                <th>Medication & Dosage</th>
-                <th>Sig / Frequency</th>
-                <th>Prescriber</th>
-                <th>Status</th>
-                {canPrescribe && <th>Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+      {loading ? (
+        <LoadingState message="Loading prescriptions..." />
+      ) : prescriptions.length === 0 ? (
+        <EmptyState title="No prescriptions found" description="No medication orders match the selected filter." />
+      ) : (
+        <div className="cl-panel">
+          <div className="table-responsive">
+            <table className="table cl-table table-hover align-middle">
+              <thead>
                 <tr>
-                  <td colSpan={canPrescribe ? 6 : 5} className="py-3">
-                    Loading prescriptions...
-                  </td>
+                  <th>Patient</th>
+                  <th>Medication & Dosage</th>
+                  <th>Sig / Frequency</th>
+                  <th>Prescriber</th>
+                  <th>Status</th>
+                  {canPrescribe && <th className="text-end">Actions</th>}
                 </tr>
-              ) : prescriptions.length === 0 ? (
-                <tr>
-                  <td colSpan={canPrescribe ? 6 : 5} className="text-muted py-3">
-                    No prescriptions found.
-                  </td>
-                </tr>
-              ) : (
-                prescriptions.map((rx) => (
+              </thead>
+              <tbody>
+                {prescriptions.map((rx) => (
                   <tr key={rx._id}>
                     <td>
-                      <Link to={`/patients/${rx.patient?._id}`} className="fw-bold text-carelink text-decoration-none">
+                      <Link to={`/patients/${rx.patient?._id}`} className="fw-semibold text-decoration-none text-dark">
                         {rx.patient?.firstName} {rx.patient?.lastName}
                       </Link>
-                      <div className="small text-muted">{rx.patient?.mrn}</div>
+                      <div className="small text-muted tabular-nums">{rx.patient?.mrn}</div>
                     </td>
                     <td>
-                      <strong>{rx.medicationName}</strong>
+                      <div className="fw-semibold">{rx.medicationName}</div>
                       <div className="small text-secondary">
                         {rx.dosage} • {rx.route}
                       </div>
                     </td>
                     <td className="small">
                       <div>{rx.frequency}</div>
-                      <div className="text-muted">
+                      <div className="text-muted tabular-nums">
                         {rx.durationDays} days • {rx.refills} refills
                       </div>
                     </td>
@@ -157,9 +158,9 @@ export default function PrescriptionsPage() {
                       <StatusBadge status={rx.status} />
                     </td>
                     {canPrescribe && (
-                      <td>
+                      <td className="text-end">
                         {rx.status === 'active' && (
-                          <div className="d-flex gap-1">
+                          <div className="d-inline-flex gap-1">
                             <button
                               type="button"
                               className="btn btn-sm btn-outline-secondary"
@@ -170,7 +171,7 @@ export default function PrescriptionsPage() {
                             <button
                               type="button"
                               className="btn btn-sm btn-outline-danger"
-                              onClick={() => updateStatus(rx._id, 'discontinued')}
+                              onClick={() => setDiscontinueTarget(rx)}
                             >
                               Discontinue
                             </button>
@@ -179,115 +180,125 @@ export default function PrescriptionsPage() {
                       </td>
                     )}
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {showModal && canPrescribe && (
-        <div className="modal-backdrop-custom">
-          <div className="modal-panel">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <h3 className="h5 fw-bold mb-0">Issue E-Prescription</h3>
-              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowModal(false)}>
-                <X size={16} />
-              </button>
-            </div>
-
-            {selectedPatient?.allergies?.length > 0 && selectedPatient.allergies[0] !== 'None known' && (
-              <div className="alert alert-danger small">
-                <strong>Allergy Alert:</strong> {selectedPatient.firstName} has documented allergies to{' '}
-                {selectedPatient.allergies.join(', ')}
-              </div>
-            )}
-
-            <form onSubmit={handleCreate} className="row g-3">
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Patient *</label>
-                <select className="form-select" required value={form.patient} onChange={(e) => setForm({ ...form, patient: e.target.value })}>
-                  <option value="">Select patient...</option>
-                  {patients.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.firstName} {p.lastName} ({p.mrn})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Medication Name *</label>
-                <input
-                  className="form-control"
-                  required
-                  value={form.medicationName}
-                  onChange={(e) => setForm({ ...form, medicationName: e.target.value })}
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold">Dosage *</label>
-                <input className="form-control" required value={form.dosage} onChange={(e) => setForm({ ...form, dosage: e.target.value })} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold">Route</label>
-                <select className="form-select" value={form.route} onChange={(e) => setForm({ ...form, route: e.target.value })}>
-                  {['Oral', 'IV', 'IM', 'Topical', 'Inhaled', 'Subcutaneous'].map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Frequency *</label>
-                <input
-                  className="form-control"
-                  required
-                  value={form.frequency}
-                  onChange={(e) => setForm({ ...form, frequency: e.target.value })}
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold">Duration (Days)</label>
-                <input
-                  type="number"
-                  className="form-control"
-                  min={1}
-                  value={form.durationDays}
-                  onChange={(e) => setForm({ ...form, durationDays: e.target.value })}
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold">Refills</label>
-                <input
-                  type="number"
-                  className="form-control"
-                  min={0}
-                  value={form.refills}
-                  onChange={(e) => setForm({ ...form, refills: e.target.value })}
-                />
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Instructions</label>
-                <textarea
-                  rows={2}
-                  className="form-control"
-                  value={form.instructions}
-                  onChange={(e) => setForm({ ...form, instructions: e.target.value })}
-                />
-              </div>
-              <div className="col-12 d-flex justify-content-end gap-2 pt-2">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-carelink">
-                  Issue Prescription
-                </button>
-              </div>
-            </form>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
+
+      {showModal && canPrescribe && (
+        <ModalShell title="Issue E-Prescription" onClose={() => setShowModal(false)}>
+          {selectedPatient?.allergies?.length > 0 && selectedPatient.allergies[0] !== 'None known' && (
+            <div className="alert alert-danger small py-2">
+              <strong>Allergy Alert:</strong> {selectedPatient.firstName} has documented allergies to{' '}
+              {selectedPatient.allergies.join(', ')}
+            </div>
+          )}
+
+          <form onSubmit={handleCreate} className="row g-3">
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Patient *</label>
+              <select
+                className="form-select"
+                required
+                value={form.patient}
+                onChange={(e) => setForm({ ...form, patient: e.target.value })}
+              >
+                <option value="">Select patient...</option>
+                {patients.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.firstName} {p.lastName} ({p.mrn})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Medication Name *</label>
+              <input
+                className="form-control"
+                required
+                value={form.medicationName}
+                onChange={(e) => setForm({ ...form, medicationName: e.target.value })}
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label small fw-semibold mb-1">Dosage *</label>
+              <input
+                className="form-control"
+                required
+                value={form.dosage}
+                onChange={(e) => setForm({ ...form, dosage: e.target.value })}
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label small fw-semibold mb-1">Route</label>
+              <select className="form-select" value={form.route} onChange={(e) => setForm({ ...form, route: e.target.value })}>
+                {['Oral', 'IV', 'IM', 'Topical', 'Inhaled', 'Subcutaneous'].map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Frequency *</label>
+              <input
+                className="form-control"
+                required
+                value={form.frequency}
+                onChange={(e) => setForm({ ...form, frequency: e.target.value })}
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label small fw-semibold mb-1">Duration (Days)</label>
+              <input
+                type="number"
+                className="form-control"
+                min={1}
+                value={form.durationDays}
+                onChange={(e) => setForm({ ...form, durationDays: e.target.value })}
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label small fw-semibold mb-1">Refills</label>
+              <input
+                type="number"
+                className="form-control"
+                min={0}
+                value={form.refills}
+                onChange={(e) => setForm({ ...form, refills: e.target.value })}
+              />
+            </div>
+            <div className="col-12">
+              <label className="form-label small fw-semibold mb-1">Instructions</label>
+              <textarea
+                rows={2}
+                className="form-control"
+                value={form.instructions}
+                onChange={(e) => setForm({ ...form, instructions: e.target.value })}
+              />
+            </div>
+            <div className="col-12 d-flex justify-content-end gap-2 pt-2 border-top mt-3">
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowModal(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-sm btn-carelink">
+                Issue Prescription
+              </button>
+            </div>
+          </form>
+        </ModalShell>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(discontinueTarget)}
+        title="Discontinue Medication"
+        message={`Discontinue ${discontinueTarget?.medicationName} for ${discontinueTarget?.patient?.firstName} ${discontinueTarget?.patient?.lastName}?`}
+        confirmLabel="Discontinue"
+        onConfirm={() => updateStatus(discontinueTarget._id, 'discontinued')}
+        onCancel={() => setDiscontinueTarget(null)}
+      />
     </div>
   );
 }
