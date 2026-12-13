@@ -1,10 +1,14 @@
-# CareLink EHR — Hospital & Electronic Health Records System
+# CareLink EHR
+
+## 1. Project Name and Description
+
+**CareLink EHR — Hospital & Electronic Health Records System**
 
 CareLink EHR is a full-stack Hospital Management and Electronic Health Records (EHR) web application designed for controlled clinical access across hospital teams and patients. It provides role-governed account provisioning, patient chart management, appointment scheduling, structured SOAP encounter notes with vital signs, and multi-item category-based prescriptions.
 
 ---
 
-## Features and Functionality
+## 2. Features and Functionality
 
 ### Controlled Account Provisioning & Role-Based Access Control (RBAC)
 - **No Public Registration**: Public signup pages and registration APIs are disabled to protect clinical data integrity.
@@ -23,7 +27,7 @@ CareLink EHR is a full-stack Hospital Management and Electronic Health Records (
 
 ---
 
-## Technologies Used
+## 3. Technologies Used
 
 - **Frontend**: React 19 (Create React App / `react-scripts`, without Vite), React Router v6, Bootstrap 5, Lucide React, Custom CSS
 - **Backend**: Node.js, Express.js, Mongoose
@@ -33,7 +37,7 @@ CareLink EHR is a full-stack Hospital Management and Electronic Health Records (
 
 ---
 
-## Application Architecture
+## 4. Application Architecture
 
 CareLink follows a decoupled client-server REST architecture:
 
@@ -74,7 +78,7 @@ carelink/
 
 ---
 
-## Setup and Installation Instructions
+## 5. Setup and Installation Instructions
 
 ### Prerequisites
 - **Node.js** v18+ and **npm**
@@ -118,7 +122,7 @@ PORT=3000
 
 ---
 
-## Instructions to Run the Application
+## 6. Instructions to Run the Application
 
 ### 1. Ensure MongoDB is Running
 If using a local MongoDB service on Windows (run PowerShell as Administrator):
@@ -156,18 +160,16 @@ Open `http://localhost:3000` in your browser.
 | **Doctor** | `doctor@gmail.com` | `Password123!` | `/doctor` |
 | **Patient** | `patient@gmail.com` | `Password123!` | `/patient` |
 
----
+### Running Tests
 
-## Running Tests
-
-### Backend Integration Tests
+#### Backend Integration Tests
 Requires MongoDB running locally on `127.0.0.1:27018` (or set `TEST_MONGODB_URI`):
 ```bash
 cd backend
 npm test
 ```
 
-### Frontend Unit Tests & Production Build
+#### Frontend Unit Tests & Production Build
 ```bash
 cd frontend
 npm test -- --watchAll=false
@@ -176,7 +178,7 @@ npm run build
 
 ---
 
-## Screenshots
+## 7. Screenshots and Demonstration
 
 ### Sign-In Portal
 ![CareLink Sign-In Portal](frontend/screenshots/sigin.png)
