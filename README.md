@@ -99,7 +99,7 @@ JWT_SECRET=replace_with_a_strong_secret_key
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:3000
 ADMIN_NAME=System Administrator
-ADMIN_EMAIL=admin@carelink.org
+ADMIN_EMAIL=admin@gmail.com
 ADMIN_PASSWORD=replace_with_secure_admin_password
 ```
 
@@ -150,10 +150,10 @@ Open `http://localhost:3000` in your browser.
 ### Default Seeded Accounts (for Testing)
 | Role | Email | Password | Dashboard Route |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin@carelink.org` *(or `ADMIN_EMAIL` in `.env`)* | Value of `ADMIN_PASSWORD` in `.env` | `/admin` |
-| **Staff** | `sarah.jenkins@carelink.org` | `Password123!` | `/staff` |
-| **Doctor** | `elena.vance@carelink.org` | `Password123!` | `/doctor` |
-| **Patient** | `amelia.hart@example.com` | `Password123!` | `/patient` |
+| **Admin** | `admin@gmail.com` *(or `ADMIN_EMAIL` in `.env`)* | Value of `ADMIN_PASSWORD` in `.env` | `/admin` |
+| **Staff** | `staff@gmail.com` | `Password123!` | `/staff` |
+| **Doctor** | `doctor@gmail.com` | `Password123!` | `/doctor` |
+| **Patient** | `patient@gmail.com` | `Password123!` | `/patient` |
 
 ---
 

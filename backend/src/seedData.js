@@ -10,7 +10,7 @@ async function ensureInitialAdmin() {
     return existingAdmin;
   }
 
-  const adminEmail = process.env.ADMIN_EMAIL || 'admin@carelink.org';
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@gmail.com';
   const adminPassword = process.env.ADMIN_PASSWORD || 'AdminCareLink!2026';
   const adminName = process.env.ADMIN_NAME || 'System Administrator';
 
@@ -37,7 +37,7 @@ async function seedIfEmpty() {
   const [drVance, drChen, staffMember, patientUser] = await User.create([
     {
       name: 'Dr. Elena Vance',
-      email: 'elena.vance@carelink.org',
+      email: 'doctor@gmail.com',
       password: 'Password123!',
       role: 'doctor',
       specialty: 'Internal Medicine',
@@ -59,7 +59,7 @@ async function seedIfEmpty() {
     },
     {
       name: 'Sarah Jenkins',
-      email: 'sarah.jenkins@carelink.org',
+      email: 'staff@gmail.com',
       password: 'Password123!',
       role: 'staff',
       specialty: 'Patient Admissions & Coordination',
@@ -69,7 +69,7 @@ async function seedIfEmpty() {
     },
     {
       name: 'Amelia Hart',
-      email: 'amelia.hart@example.com',
+      email: 'patient@gmail.com',
       password: 'Password123!',
       role: 'patient',
       department: 'Patient Portal',
@@ -88,7 +88,7 @@ async function seedIfEmpty() {
       gender: 'Female',
       bloodGroup: 'A+',
       phone: '(555) 390-1124',
-      email: 'amelia.hart@example.com',
+      email: 'patient@gmail.com',
       address: '412 Oakwood Ave, Austin, TX 78704',
       emergencyContact: { name: 'David Hart', relationship: 'Spouse', phone: '(555) 390-1125' },
       allergies: ['Penicillin', 'Latex'],

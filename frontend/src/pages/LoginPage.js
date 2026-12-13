@@ -4,10 +4,10 @@ import { getDashboardPath, useAuth } from '../context/AuthContext';
 import { ErrorAlert } from '../components/FeedbackStates';
 
 const DEMO_ACCOUNTS = [
-  { label: 'Admin', email: 'admin@carelink.org', password: 'AdminCareLink!2026' },
-  { label: 'Staff', email: 'sarah.jenkins@carelink.org', password: 'Password123!' },
-  { label: 'Doctor', email: 'elena.vance@carelink.org', password: 'Password123!' },
-  { label: 'Patient', email: 'amelia.hart@example.com', password: 'Password123!' },
+  { label: 'Admin', email: 'admin@gmail.com', password: 'AdminCareLink!2026' },
+  { label: 'Staff', email: 'staff@gmail.com', password: 'Password123!' },
+  { label: 'Doctor', email: 'doctor@gmail.com', password: 'Password123!' },
+  { label: 'Patient', email: 'patient@gmail.com', password: 'Password123!' },
 ];
 
 export default function LoginPage() {

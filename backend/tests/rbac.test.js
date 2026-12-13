@@ -64,25 +64,25 @@ test('public registration endpoint is removed', async () => {
 
 test('all four seeded roles can log in and receive role-scoped tokens', async () => {
   const adminLogin = await request('POST', '/auth/login', {
-    body: { email: 'admin@carelink.org', password: 'AdminCareLink!2026' },
+    body: { email: 'admin@gmail.com', password: 'AdminCareLink!2026' },
   });
   assert.equal(adminLogin.status, 200);
   assert.equal(adminLogin.data.user.role, 'admin');
 
   const staffLogin = await request('POST', '/auth/login', {
-    body: { email: 'sarah.jenkins@carelink.org', password: 'Password123!' },
+    body: { email: 'staff@gmail.com', password: 'Password123!' },
   });
   assert.equal(staffLogin.status, 200);
   assert.equal(staffLogin.data.user.role, 'staff');
 
   const doctorLogin = await request('POST', '/auth/login', {
-    body: { email: 'elena.vance@carelink.org', password: 'Password123!' },
+    body: { email: 'doctor@gmail.com', password: 'Password123!' },
   });
   assert.equal(doctorLogin.status, 200);
   assert.equal(doctorLogin.data.user.role, 'doctor');
 
   const patientLogin = await request('POST', '/auth/login', {
-    body: { email: 'amelia.hart@example.com', password: 'Password123!' },
+    body: { email: 'patient@gmail.com', password: 'Password123!' },
   });
   assert.equal(patientLogin.status, 200);
   assert.equal(patientLogin.data.user.role, 'patient');
@@ -90,13 +90,13 @@ test('all four seeded roles can log in and receive role-scoped tokens', async ()
 
 test('only admin can create, view, update, deactivate, and reactivate staff/doctor accounts', async () => {
   const adminLogin = await request('POST', '/auth/login', {
-    body: { email: 'admin@carelink.org', password: 'AdminCareLink!2026' },
+    body: { email: 'admin@gmail.com', password: 'AdminCareLink!2026' },
   });
   const staffLogin = await request('POST', '/auth/login', {
-    body: { email: 'sarah.jenkins@carelink.org', password: 'Password123!' },
+    body: { email: 'staff@gmail.com', password: 'Password123!' },
   });
   const doctorLogin = await request('POST', '/auth/login', {
-    body: { email: 'elena.vance@carelink.org', password: 'Password123!' },
+    body: { email: 'doctor@gmail.com', password: 'Password123!' },
   });
 
   const adminToken = adminLogin.data.token;
@@ -183,13 +183,13 @@ test('only admin can create, view, update, deactivate, and reactivate staff/doct
 
 test('staff can create patient accounts and update administrative info; doctors and patients cannot', async () => {
   const staffLogin = await request('POST', '/auth/login', {
-    body: { email: 'sarah.jenkins@carelink.org', password: 'Password123!' },
+    body: { email: 'staff@gmail.com', password: 'Password123!' },
   });
   const doctorLogin = await request('POST', '/auth/login', {
-    body: { email: 'elena.vance@carelink.org', password: 'Password123!' },
+    body: { email: 'doctor@gmail.com', password: 'Password123!' },
   });
   const patientLogin = await request('POST', '/auth/login', {
-    body: { email: 'amelia.hart@example.com', password: 'Password123!' },
+    body: { email: 'patient@gmail.com', password: 'Password123!' },
   });
 
   const staffToken = staffLogin.data.token;
@@ -270,7 +270,7 @@ test('staff can create patient accounts and update administrative info; doctors 
 
 test('patient portal strictly scopes access and blocks clinical/admin actions', async () => {
   const patientLogin = await request('POST', '/auth/login', {
-    body: { email: 'amelia.hart@example.com', password: 'Password123!' },
+    body: { email: 'patient@gmail.com', password: 'Password123!' },
   });
   const patientToken = patientLogin.data.token;
 
@@ -294,13 +294,13 @@ test('patient portal strictly scopes access and blocks clinical/admin actions', 
 
 test('doctor can prescribe multiple tablets and injections by category', async () => {
   const doctorLogin = await request('POST', '/auth/login', {
-    body: { email: 'elena.vance@carelink.org', password: 'Password123!' },
+    body: { email: 'doctor@gmail.com', password: 'Password123!' },
   });
   const staffLogin = await request('POST', '/auth/login', {
-    body: { email: 'sarah.jenkins@carelink.org', password: 'Password123!' },
+    body: { email: 'staff@gmail.com', password: 'Password123!' },
   });
   const patientLogin = await request('POST', '/auth/login', {
-    body: { email: 'amelia.hart@example.com', password: 'Password123!' },
+    body: { email: 'patient@gmail.com', password: 'Password123!' },
   });
 
   const doctorToken = doctorLogin.data.token;
