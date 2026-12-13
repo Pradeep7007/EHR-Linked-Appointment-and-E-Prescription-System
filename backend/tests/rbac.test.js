@@ -291,3 +291,96 @@ test('patient portal strictly scopes access and blocks clinical/admin actions', 
   });
   assert.equal(writeNote.status, 403);
 });
+
+test('doctor can prescribe multiple tablets and injections by category', async () => {
+  const doctorLogin = await request('POST', '/auth/login', {
+    body: { email: 'elena.vance@carelink.org', password: 'Password123!' },
+  });
+  const staffLogin = await request('POST', '/auth/login', {
+    body: { email: 'sarah.jenkins@carelink.org', password: 'Password123!' },
+  });
+  const patientLogin = await request('POST', '/auth/login', {
+    body: { email: 'amelia.hart@example.com', password: 'Password123!' },
+  });
+
+  const doctorToken = doctorLogin.data.token;
+  const staffToken = staffLogin.data.token;
+  const patientToken = patientLogin.data.token;
+
+  const patient = await Patient.findOne({ mrn: 'MRN-100421' });
+
+  const staffAttempt = await request('POST', '/prescriptions', {
+    token: staffToken,
+    body: {
+      patient: patient._id,
+      items: [
+        {
+          category: 'Tablet',
+          medicationName: 'Paracetamol',
+          dosage: '500 mg',
+          frequency: '1-0-1',
+          route: 'Oral',
+          durationDays: 5,
+          quantity: 10,
+        },
+      ],
+    },
+  });
+  assert.equal(staffAttempt.status, 403);
+
+  const created = await request('POST', '/prescriptions', {
+    token: doctorToken,
+    body: {
+      patient: patient._id,
+      diagnosis: 'Acute febrile infection',
+      refills: 1,
+      items: [
+        {
+          category: 'Tablet',
+          medicationName: 'Paracetamol',
+          dosage: '500 mg',
+          frequency: '1-0-1',
+          route: 'Oral',
+          durationDays: 5,
+          quantity: 10,
+          instructions: 'After meals',
+        },
+        {
+          category: 'Tablet',
+          medicationName: 'Amoxicillin',
+          dosage: '500 mg',
+          frequency: '1-1-1',
+          route: 'Oral',
+          durationDays: 7,
+          quantity: 21,
+        },
+        {
+          category: 'Injection',
+          medicationName: 'Ceftriaxone',
+          dosage: '1 g',
+          frequency: 'Every 12 hours',
+          route: 'IV',
+          durationDays: 3,
+          quantity: 6,
+          instructions: 'Slow IV infusion',
+        },
+      ],
+    },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.items.length, 3);
+  assert.equal(created.data.items[0].category, 'Tablet');
+  assert.equal(created.data.items[2].category, 'Injection');
+
+  const injectionFiltered = await request('GET', '/prescriptions?category=Injection', {
+    token: doctorToken,
+  });
+  assert.equal(injectionFiltered.status, 200);
+  assert.ok(
+    injectionFiltered.data.some((rx) => rx._id === created.data._id)
+  );
+
+  const patientRead = await request('GET', '/prescriptions', { token: patientToken });
+  assert.equal(patientRead.status, 200);
+  assert.ok(patientRead.data.some((rx) => rx._id === created.data._id));
+});

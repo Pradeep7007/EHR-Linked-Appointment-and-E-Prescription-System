@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import StatusBadge from '../components/StatusBadge';
+import PrescriptionItemsList from '../components/PrescriptionItemsList';
 import { EmptyState, ErrorAlert, LoadingState } from '../components/FeedbackStates';
 
 export default function PatientDashboardPage() {
@@ -137,8 +138,7 @@ export default function PatientDashboardPage() {
               <table className="table cl-table align-middle">
                 <thead>
                   <tr>
-                    <th>Medication</th>
-                    <th>Instructions</th>
+                    <th>Medications</th>
                     <th>Prescriber</th>
                     <th>Status</th>
                   </tr>
@@ -146,7 +146,7 @@ export default function PatientDashboardPage() {
                 <tbody>
                   {prescriptions.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="text-muted py-3">
+                      <td colSpan={3} className="text-muted py-3">
                         No prescriptions on file.
                       </td>
                     </tr>
@@ -154,14 +154,9 @@ export default function PatientDashboardPage() {
                     prescriptions.map((rx) => (
                       <tr key={rx._id}>
                         <td>
-                          <div className="fw-semibold">{rx.medicationName}</div>
-                          <div className="small text-muted">{rx.dosage}</div>
+                          <PrescriptionItemsList rx={rx} />
                         </td>
-                        <td className="small">
-                          <div>{rx.frequency}</div>
-                          <div className="text-muted">{rx.instructions}</div>
-                        </td>
-                        <td className="small">{rx.doctor?.name}</td>
+                        <td className="small text-nowrap">{rx.doctor?.name}</td>
                         <td>
                           <StatusBadge status={rx.status} />
                         </td>

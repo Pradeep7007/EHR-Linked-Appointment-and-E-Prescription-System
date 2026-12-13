@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import ModalShell from '../components/ModalShell';
 import ConfirmDialog from '../components/ConfirmDialog';
+import PrescriptionFormModal from '../components/PrescriptionFormModal';
+import PrescriptionItemsList from '../components/PrescriptionItemsList';
 import { ErrorAlert, LoadingState } from '../components/FeedbackStates';
 
 export default function PatientChartPage() {
@@ -58,16 +60,6 @@ export default function PatientChartPage() {
     diagnosisCode: '',
     diagnosisDesc: '',
     labTest: '',
-  });
-
-  const [rxForm, setRxForm] = useState({
-    medicationName: '',
-    dosage: '',
-    frequency: '',
-    route: 'Oral',
-    durationDays: 30,
-    refills: 1,
-    instructions: '',
   });
 
   const loadChart = useCallback(async () => {
@@ -213,30 +205,10 @@ export default function PatientChartPage() {
     }
   };
 
-  const handleAddRx = async (e) => {
-    e.preventDefault();
-    try {
-      await api.post('/prescriptions', {
-        ...rxForm,
-        patient: id,
-        durationDays: Number(rxForm.durationDays),
-        refills: Number(rxForm.refills),
-      });
-      setShowRxModal(false);
-      setRxForm({
-        medicationName: '',
-        dosage: '',
-        frequency: '',
-        route: 'Oral',
-        durationDays: 30,
-        refills: 1,
-        instructions: '',
-      });
-      setTab('prescriptions');
-      loadChart();
-    } catch (err) {
-      setError(err.message);
-    }
+  const handleAddRx = async (payload) => {
+    await api.post('/prescriptions', payload);
+    setTab('prescriptions');
+    loadChart();
   };
 
   const updateRxStatus = async (rxId, status) => {
@@ -498,10 +470,9 @@ export default function PatientChartPage() {
             <table className="table cl-table align-middle">
               <thead>
                 <tr>
-                  <th>Medication</th>
-                  <th>Dosage & Route</th>
-                  <th>Frequency</th>
-                  <th>Duration / Refills</th>
+                  <th>Medications by Category</th>
+                  <th>Prescriber & Date</th>
+                  <th>Refills</th>
                   <th>Status</th>
                   {isDoctorOrAdmin && <th className="text-end">Actions</th>}
                 </tr>
@@ -509,7 +480,7 @@ export default function PatientChartPage() {
               <tbody>
                 {prescriptions.length === 0 ? (
                   <tr>
-                    <td colSpan={isDoctorOrAdmin ? 6 : 5} className="text-muted py-3">
+                    <td colSpan={isDoctorOrAdmin ? 5 : 4} className="text-muted py-3">
                       No prescriptions on file.
                     </td>
                   </tr>
@@ -517,16 +488,14 @@ export default function PatientChartPage() {
                   prescriptions.map((rx) => (
                     <tr key={rx._id}>
                       <td>
-                        <div className="fw-semibold">{rx.medicationName}</div>
-                        <div className="small text-muted">{rx.instructions}</div>
+                        <PrescriptionItemsList rx={rx} />
+                        {rx.diagnosis && <div className="small text-muted mt-1">Diagnosis: {rx.diagnosis}</div>}
                       </td>
-                      <td className="small">
-                        {rx.dosage} ({rx.route})
+                      <td className="small text-nowrap">
+                        <div>{rx.doctor?.name}</div>
+                        <div className="text-muted tabular-nums">{new Date(rx.prescribedAt).toLocaleDateString()}</div>
                       </td>
-                      <td className="small">{rx.frequency}</td>
-                      <td className="small tabular-nums">
-                        {rx.durationDays} days • {rx.refills} refills
-                      </td>
+                      <td className="small tabular-nums">{rx.refills || 0}</td>
                       <td>
                         <StatusBadge status={rx.status} />
                       </td>
@@ -880,90 +849,13 @@ export default function PatientChartPage() {
         </ModalShell>
       )}
 
-      {showRxModal && isDoctorOrAdmin && (
-        <ModalShell title="Write E-Prescription" onClose={() => setShowRxModal(false)}>
-          {patient.allergies?.length > 0 && (
-            <div className="alert alert-danger small py-2">
-              <strong>Allergy Warning:</strong> Patient is allergic to {patient.allergies.join(', ')}
-            </div>
-          )}
-          <form onSubmit={handleAddRx} className="row g-3">
-            <div className="col-12">
-              <label className="form-label small fw-semibold mb-1">Medication Name *</label>
-              <input
-                className="form-control"
-                required
-                value={rxForm.medicationName}
-                onChange={(e) => setRxForm({ ...rxForm, medicationName: e.target.value })}
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label small fw-semibold mb-1">Dosage *</label>
-              <input
-                className="form-control"
-                required
-                value={rxForm.dosage}
-                onChange={(e) => setRxForm({ ...rxForm, dosage: e.target.value })}
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label small fw-semibold mb-1">Route</label>
-              <select className="form-select" value={rxForm.route} onChange={(e) => setRxForm({ ...rxForm, route: e.target.value })}>
-                {['Oral', 'IV', 'IM', 'Topical', 'Inhaled', 'Subcutaneous'].map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-12">
-              <label className="form-label small fw-semibold mb-1">Frequency *</label>
-              <input
-                className="form-control"
-                required
-                value={rxForm.frequency}
-                onChange={(e) => setRxForm({ ...rxForm, frequency: e.target.value })}
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label small fw-semibold mb-1">Duration (Days)</label>
-              <input
-                type="number"
-                className="form-control"
-                min={1}
-                value={rxForm.durationDays}
-                onChange={(e) => setRxForm({ ...rxForm, durationDays: e.target.value })}
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label small fw-semibold mb-1">Refills</label>
-              <input
-                type="number"
-                className="form-control"
-                min={0}
-                value={rxForm.refills}
-                onChange={(e) => setRxForm({ ...rxForm, refills: e.target.value })}
-              />
-            </div>
-            <div className="col-12">
-              <label className="form-label small fw-semibold mb-1">Instructions</label>
-              <textarea
-                rows={2}
-                className="form-control"
-                value={rxForm.instructions}
-                onChange={(e) => setRxForm({ ...rxForm, instructions: e.target.value })}
-              />
-            </div>
-            <div className="col-12 d-flex justify-content-end gap-2 pt-2 border-top mt-3">
-              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowRxModal(false)}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-sm btn-carelink">
-                Issue Prescription
-              </button>
-            </div>
-          </form>
-        </ModalShell>
+      {isDoctorOrAdmin && (
+        <PrescriptionFormModal
+          open={showRxModal}
+          onClose={() => setShowRxModal(false)}
+          onSubmit={handleAddRx}
+          fixedPatient={patient}
+        />
       )}
 
       <ConfirmDialog

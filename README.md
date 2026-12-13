@@ -1,0 +1,175 @@
+# CareLink EHR — Hospital & Electronic Health Records System
+
+CareLink EHR is a full-stack Hospital Management and Electronic Health Records (EHR) web application designed for controlled clinical access across hospital teams and patients. It provides role-governed account provisioning, patient chart management, appointment scheduling, structured SOAP encounter notes with vital signs, and multi-item category-based prescriptions.
+
+---
+
+## Features and Functionality
+
+### Controlled Account Provisioning & Role-Based Access Control (RBAC)
+- **No Public Registration**: Public signup pages and registration APIs are disabled to protect clinical data integrity.
+- **Four Distinct Roles**:
+  - **Admin** (`/admin`, `/admin/users`): Provisions, edits, activates, and deactivates **Staff** and **Doctor** accounts; views hospital-wide census and schedules. Backend authorization blocks creation or promotion of `admin` accounts via API to prevent privilege escalation.
+  - **Staff** (`/staff`): Registers **Patient** EHR records and patient portal accounts (`role: 'patient'`), updates patient administrative details (contact info, address, insurance, emergency contacts, assigned physician), and manages appointment check-ins.
+  - **Doctor** (`/doctor`): Manages clinical care, views priority patient watchlists, authors SOAP encounter notes with vital signs and diagnoses, and issues multi-item prescriptions. Cannot create user accounts.
+  - **Patient** (`/patient`): Views their own health record, demographics, allergies, upcoming appointments, visit summaries/vitals, and prescriptions in a strictly scoped portal. Cannot access other patients' records or create accounts.
+- **Initial Admin Seeding**: The initial Administrator account is provisioned securely via the database seed script using environment variables.
+
+### Clinical & Administrative Modules
+- **Patient Directory & Electronic Charts**: Auto-generated Medical Record Numbers (`MRN`), demographics, blood group, allergy alerts, chronic conditions, insurance details, and portal login status.
+- **Appointments & Queue Workflow**: Book consultations, follow-ups, lab reviews, telehealth, and emergency visits with status transitions (`scheduled` → `checked-in` → `in-progress` → `completed` / `cancelled`).
+- **Clinical SOAP Notes & Vitals**: Document Subjective, Objective, Assessment, and Plan sections alongside blood pressure, heart rate, temperature, SpO2, weight, ICD-10 diagnosis codes, and lab orders.
+- **Multi-Item Category-Based Prescriptions**: Doctors can prescribe multiple medications in a single prescription organized by category (`Tablet`, `Injection`, `Capsule`, `Syrup`, `Inhaler`, `Topical`, `Drops`, `IV Fluid`, `Other`), complete with default routes, quick-select medication presets, dosage, frequency, duration, quantity, allergy warnings, and category filtering.
+
+---
+
+## Technologies Used
+
+- **Frontend**: React 19 (Create React App / `react-scripts`, without Vite), React Router v6, Bootstrap 5, Lucide React, Custom CSS
+- **Backend**: Node.js, Express.js, Mongoose
+- **Database**: MongoDB (Local MongoDB Server or MongoDB Atlas)
+- **Authentication & Security**: JSON Web Tokens (`jsonwebtoken`), `bcryptjs`, `helmet`, `cors`, `dotenv`
+- **Testing**: Node.js built-in test runner (`node --test`), Jest, React Testing Library
+
+---
+
+## Application Architecture
+
+CareLink follows a decoupled client-server REST architecture:
+
+```text
+carelink/
+├── backend/
+│   ├── src/
+│   │   ├── config/db.js                # MongoDB connection setup
+│   │   ├── middleware/auth.js          # JWT verification & role authorization guards
+│   │   ├── models/                     # Mongoose schemas (User, Patient, Appointment, ClinicalNote, Prescription)
+│   │   ├── routes/                     # Express REST endpoints (/api/auth, /users, /patients, /appointments, /notes, /prescriptions, /dashboard)
+│   │   ├── seedData.js                 # Idempotent initial admin & sample EHR data seeder
+│   │   ├── seed.js                     # Standalone seed CLI entry
+│   │   └── server.js                   # Express app bootstrap & error handling
+│   ├── tests/rbac.test.js              # Backend RBAC & prescription integration tests
+│   ├── .env.example
+│   └── package.json
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── api/client.js               # Fetch API wrapper with Bearer token handling
+│   │   ├── components/                 # Layout, StatusBadge, ModalShell, ConfirmDialog, FeedbackStates, PrescriptionFormModal, PrescriptionItemsList
+│   │   ├── context/AuthContext.js      # Auth session state & role dashboard redirect helper
+│   │   ├── pages/                      # LoginPage, Admin/Staff/Doctor/Patient dashboards, PatientsPage, PatientChartPage, AppointmentsPage, ClinicalNotesPage, PrescriptionsPage
+│   │   ├── App.js                      # RoleRoute guards and client routing
+│   │   └── index.js                    # Bootstrap 5 & app entry
+│   ├── .env.example
+│   └── package.json
+├── .gitignore
+└── README.md
+```
+
+### Request & Authorization Flow
+1. Users sign in via `POST /api/auth/login`; the server validates credentials and `isActive` status, then returns a signed JWT and user profile.
+2. The React frontend stores the token and redirects the user to their role-specific dashboard (`/admin`, `/staff`, `/doctor`, or `/patient`), enforced by `RoleRoute`.
+3. Protected API requests pass through `protect` (verifies JWT and active account status) and `authorize(...roles)` middleware before executing database operations in MongoDB.
+
+---
+
+## Setup and Installation Instructions
+
+### Prerequisites
+- **Node.js** v18+ and **npm**
+- **MongoDB** (local MongoDB Server or a MongoDB Atlas connection string)
+
+### 1. Clone the Repository
+```bash
+git clone <repository-url>
+cd carelink
+```
+
+### 2. Configure Backend
+```bash
+cd backend
+npm install
+```
+
+Create `backend/.env` from `backend/.env.example`:
+```env
+PORT=5000
+MONGODB_URI=mongodb://127.0.0.1:27017/student-slo
+JWT_SECRET=replace_with_a_strong_secret_key
+JWT_EXPIRES_IN=7d
+CLIENT_URL=http://localhost:3000
+ADMIN_NAME=System Administrator
+ADMIN_EMAIL=admin@carelink.org
+ADMIN_PASSWORD=replace_with_secure_admin_password
+```
+
+### 3. Configure Frontend
+```bash
+cd ../frontend
+npm install
+```
+
+Create `frontend/.env` from `frontend/.env.example`:
+```env
+REACT_APP_API_URL=http://localhost:5000/api
+PORT=3000
+```
+
+---
+
+## Instructions to Run the Application
+
+### 1. Ensure MongoDB is Running
+If using a local MongoDB service on Windows (run PowerShell as Administrator):
+```powershell
+Start-Service MongoDB
+```
+*(Or set `MONGODB_URI` in `backend/.env` to your active MongoDB Atlas connection string.)*
+
+### 2. Seed the Database (Optional — Auto-Seeds on First Server Start)
+```bash
+cd backend
+npm run seed
+```
+
+### 3. Start the Backend Server
+```bash
+cd backend
+npm run dev
+```
+The API will be available at `http://localhost:5000` (`GET /api/health` for status check).
+
+### 4. Start the Frontend Application
+In a separate terminal:
+```bash
+cd frontend
+npm start
+```
+Open `http://localhost:3000` in your browser.
+
+### Default Seeded Accounts (for Testing)
+| Role | Email | Password | Dashboard Route |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin@carelink.org` *(or `ADMIN_EMAIL` in `.env`)* | Value of `ADMIN_PASSWORD` in `.env` | `/admin` |
+| **Staff** | `sarah.jenkins@carelink.org` | `Password123!` | `/staff` |
+| **Doctor** | `elena.vance@carelink.org` | `Password123!` | `/doctor` |
+| **Patient** | `amelia.hart@example.com` | `Password123!` | `/patient` |
+
+---
+
+## Running Tests
+
+### Backend Integration Tests
+Requires MongoDB running locally on `127.0.0.1:27018` (or set `TEST_MONGODB_URI`):
+```bash
+cd backend
+npm test
+```
+
+### Frontend Unit Tests & Production Build
+```bash
+cd frontend
+npm test -- --watchAll=false
+npm run build
+```
+
