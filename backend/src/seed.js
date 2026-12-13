@@ -1,7 +1,7 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const connectDB = require('./config/db');
-const seedIfEmpty = require('./seedData');
+const { seedIfEmpty } = require('./seedData');
 
 (async () => {
   try {
@@ -11,8 +11,7 @@ const seedIfEmpty = require('./seedData');
     await mongoose.connection.close();
     process.exit(0);
   } catch (err) {
-    console.error('Seed failed:', err);
+    console.error('Seed failed:', err.message);
     process.exit(1);
   }
 })();
-

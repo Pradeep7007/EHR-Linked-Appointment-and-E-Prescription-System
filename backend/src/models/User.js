@@ -8,14 +8,15 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 6 },
     role: {
       type: String,
-      enum: ['admin', 'doctor', 'nurse', 'receptionist'],
-      default: 'doctor',
+      enum: ['admin', 'staff', 'doctor', 'patient'],
+      required: true,
     },
     specialty: { type: String, trim: true, default: '' },
     department: { type: String, trim: true, default: 'General Medicine' },
     phone: { type: String, trim: true, default: '' },
     licenseNumber: { type: String, trim: true, default: '' },
     isActive: { type: Boolean, default: true },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true }
 );
@@ -39,4 +40,3 @@ userSchema.set('toJSON', {
 });
 
 module.exports = mongoose.model('User', userSchema);
-

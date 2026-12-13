@@ -4,13 +4,37 @@ const Appointment = require('./models/Appointment');
 const ClinicalNote = require('./models/ClinicalNote');
 const Prescription = require('./models/Prescription');
 
-async function seedIfEmpty() {
-  const existingUsers = await User.countDocuments();
-  if (existingUsers > 0) {
-    return { seeded: false, message: 'Database already contains data.' };
+async function ensureInitialAdmin() {
+  const existingAdmin = await User.findOne({ role: 'admin' });
+  if (existingAdmin) {
+    return existingAdmin;
   }
 
-  const users = await User.create([
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@carelink.org';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'AdminCareLink!2026';
+  const adminName = process.env.ADMIN_NAME || 'System Administrator';
+
+  return User.create({
+    name: adminName,
+    email: adminEmail,
+    password: adminPassword,
+    role: 'admin',
+    specialty: 'Hospital Administration',
+    department: 'Administration',
+    phone: '(555) 201-4400',
+    isActive: true,
+  });
+}
+
+async function seedIfEmpty() {
+  const adminUser = await ensureInitialAdmin();
+
+  const nonAdminCount = await User.countDocuments({ role: { $ne: 'admin' } });
+  if (nonAdminCount > 0) {
+    return { seeded: false, message: 'Database already contains hospital data.', adminEmail: adminUser.email };
+  }
+
+  const [drVance, drChen, staffMember, patientUser] = await User.create([
     {
       name: 'Dr. Elena Vance',
       email: 'elena.vance@carelink.org',
@@ -20,6 +44,7 @@ async function seedIfEmpty() {
       department: 'Outpatient Medicine',
       phone: '(555) 201-4401',
       licenseNumber: 'MD-849201',
+      createdBy: adminUser._id,
     },
     {
       name: 'Dr. Marcus Chen',
@@ -30,33 +55,33 @@ async function seedIfEmpty() {
       department: 'Cardiovascular Center',
       phone: '(555) 201-4402',
       licenseNumber: 'MD-731940',
+      createdBy: adminUser._id,
     },
     {
-      name: 'Sarah Jenkins, RN',
+      name: 'Sarah Jenkins',
       email: 'sarah.jenkins@carelink.org',
       password: 'Password123!',
-      role: 'nurse',
-      specialty: 'Triage & Acute Care',
-      department: 'Emergency & Triage',
+      role: 'staff',
+      specialty: 'Patient Admissions & Coordination',
+      department: 'Front Desk & Records',
       phone: '(555) 201-4410',
-      licenseNumber: 'RN-558120',
+      createdBy: adminUser._id,
     },
     {
-      name: 'Alex Rivera',
-      email: 'admin@carelink.org',
+      name: 'Amelia Hart',
+      email: 'amelia.hart@example.com',
       password: 'Password123!',
-      role: 'admin',
-      specialty: 'Health Informatics',
-      department: 'Administration',
-      phone: '(555) 201-4400',
+      role: 'patient',
+      department: 'Patient Portal',
+      phone: '(555) 390-1124',
+      createdBy: adminUser._id,
     },
   ]);
-
-  const [drVance, drChen] = users;
 
   const patients = await Patient.create([
     {
       mrn: 'MRN-100421',
+      userAccount: patientUser._id,
       firstName: 'Amelia',
       lastName: 'Hart',
       dateOfBirth: new Date('1984-05-14'),
@@ -139,7 +164,7 @@ async function seedIfEmpty() {
       reason: 'Quarterly A1C & Blood Pressure Review',
       room: 'Suite 204',
       notes: 'Fasting labs completed this morning.',
-      createdBy: users[2]._id,
+      createdBy: staffMember._id,
     },
     {
       patient: patients[1]._id,
@@ -151,7 +176,7 @@ async function seedIfEmpty() {
       reason: 'Intermittent palpitations & elevated BP',
       room: 'Cardio Bay 2',
       notes: '12-lead ECG ordered on arrival.',
-      createdBy: users[2]._id,
+      createdBy: staffMember._id,
     },
     {
       patient: patients[2]._id,
@@ -162,7 +187,7 @@ async function seedIfEmpty() {
       status: 'scheduled',
       reason: 'Seasonal asthma inhaler refill & action plan',
       room: 'Virtual Room A',
-      createdBy: drVance._id,
+      createdBy: staffMember._id,
     },
     {
       patient: patients[3]._id,
@@ -294,8 +319,7 @@ async function seedIfEmpty() {
     },
   ]);
 
-  return { seeded: true, message: 'Sample EHR data seeded successfully.' };
+  return { seeded: true, message: 'Initial admin and hospital EHR data seeded successfully.' };
 }
 
-module.exports = seedIfEmpty;
-
+module.exports = { ensureInitialAdmin, seedIfEmpty };

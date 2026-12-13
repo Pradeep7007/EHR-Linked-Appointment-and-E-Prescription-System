@@ -1,6 +1,7 @@
 const express = require('express');
 const Prescription = require('../models/Prescription');
-const { protect } = require('../middleware/auth');
+const Patient = require('../models/Patient');
+const { protect, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -10,8 +11,17 @@ router.get('/', async (req, res, next) => {
   try {
     const { patientId, status } = req.query;
     const query = {};
-    if (patientId) query.patient = patientId;
     if (status && status !== 'all') query.status = status;
+
+    if (req.user.role === 'patient') {
+      const ownPatient = await Patient.findOne({ userAccount: req.user._id });
+      if (!ownPatient) {
+        return res.json([]);
+      }
+      query.patient = ownPatient._id;
+    } else if (patientId) {
+      query.patient = patientId;
+    }
 
     const prescriptions = await Prescription.find(query)
       .populate('patient', 'firstName lastName mrn allergies')
@@ -24,7 +34,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', async (req, res, next) => {
+router.post('/', authorize('doctor', 'admin'), async (req, res, next) => {
   try {
     const rx = await Prescription.create({
       ...req.body,
@@ -40,7 +50,7 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-router.patch('/:id/status', async (req, res, next) => {
+router.patch('/:id/status', authorize('doctor', 'admin'), async (req, res, next) => {
   try {
     const { status } = req.body;
     const updated = await Prescription.findByIdAndUpdate(
@@ -60,7 +70,7 @@ router.patch('/:id/status', async (req, res, next) => {
   }
 });
 
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', authorize('doctor', 'admin'), async (req, res, next) => {
   try {
     const deleted = await Prescription.findByIdAndDelete(req.params.id);
     if (!deleted) {
@@ -73,4 +83,3 @@ router.delete('/:id', async (req, res, next) => {
 });
 
 module.exports = router;
-

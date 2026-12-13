@@ -21,21 +21,20 @@ export default function AppointmentsPage() {
     type: 'consultation',
     room: 'Suite 101',
     reason: '',
-    notes: '',
   });
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
       const query = statusFilter !== 'all' ? `?status=${statusFilter}` : '';
-      const [appts, pts, staff] = await Promise.all([
+      const [appts, pts, docs] = await Promise.all([
         api.get(`/appointments${query}`),
         api.get('/patients'),
-        api.get('/auth/staff'),
+        api.get('/auth/doctors'),
       ]);
       setAppointments(appts);
       setPatients(pts);
-      setDoctors(staff.filter((s) => s.role === 'doctor'));
+      setDoctors(docs);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -65,7 +64,6 @@ export default function AppointmentsPage() {
         type: 'consultation',
         room: 'Suite 101',
         reason: '',
-        notes: '',
       });
       loadAll();
     } catch (err) {
@@ -83,32 +81,31 @@ export default function AppointmentsPage() {
   };
 
   return (
-    <div>
-      <div className="toolbar">
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+    <div className="d-grid gap-3">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div className="d-flex gap-1 flex-wrap">
           {['all', 'scheduled', 'checked-in', 'in-progress', 'completed', 'cancelled'].map((s) => (
             <button
               key={s}
               type="button"
-              className={`btn btn-sm ${statusFilter === s ? 'btn-primary' : 'btn-secondary'}`}
+              className={`btn btn-sm text-capitalize ${statusFilter === s ? 'btn-carelink' : 'btn-outline-secondary'}`}
               onClick={() => setStatusFilter(s)}
-              style={{ textTransform: 'capitalize' }}
             >
               {s}
             </button>
           ))}
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setShowModal(true)}>
+        <button type="button" className="btn btn-carelink d-inline-flex align-items-center gap-2" onClick={() => setShowModal(true)}>
           <CalendarPlus size={16} /> Book Appointment
         </button>
       </div>
 
-      {error && <div className="alert-error">{error}</div>}
+      {error && <div className="alert alert-danger mb-0">{error}</div>}
 
-      <div className="card" style={{ padding: 0 }}>
-        <div className="table-wrap">
-          <table>
-            <thead>
+      <div className="card shadow-sm border-0">
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
               <tr>
                 <th>Date & Time</th>
                 <th>Patient</th>
@@ -121,52 +118,51 @@ export default function AppointmentsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6}>Loading appointments...</td>
+                  <td colSpan={6} className="py-3">
+                    Loading appointments...
+                  </td>
                 </tr>
               ) : appointments.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
+                  <td colSpan={6} className="text-muted py-3">
                     No appointments found.
                   </td>
                 </tr>
               ) : (
                 appointments.map((a) => (
                   <tr key={a._id}>
-                    <td>
+                    <td className="small">
                       <strong>
-                        {new Date(a.scheduledAt).toLocaleDateString(undefined, {
-                          month: 'short',
-                          day: 'numeric',
-                        })}
+                        {new Date(a.scheduledAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                       </strong>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                      <div className="text-muted">
                         {new Date(a.scheduledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (
                         {a.durationMinutes}m)
                       </div>
                     </td>
                     <td>
-                      <Link to={`/patients/${a.patient?._id}`} style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                      <Link to={`/patients/${a.patient?._id}`} className="fw-bold text-carelink text-decoration-none">
                         {a.patient?.firstName} {a.patient?.lastName}
                       </Link>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{a.patient?.mrn}</div>
+                      <div className="small text-muted">{a.patient?.mrn}</div>
                     </td>
-                    <td>
+                    <td className="small">
                       <div>{a.doctor?.name}</div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{a.room}</div>
+                      <div className="text-muted">{a.room}</div>
                     </td>
-                    <td>
-                      <span style={{ textTransform: 'capitalize', fontWeight: 600 }}>{a.type}</span>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{a.reason}</div>
+                    <td className="small">
+                      <span className="text-capitalize fw-semibold">{a.type}</span>
+                      <div className="text-secondary">{a.reason}</div>
                     </td>
                     <td>
                       <StatusBadge status={a.status} />
                     </td>
                     <td>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <div className="d-flex gap-1 flex-wrap">
                         {a.status === 'scheduled' && (
                           <button
                             type="button"
-                            className="btn btn-secondary btn-sm"
+                            className="btn btn-sm btn-outline-secondary"
                             onClick={() => updateStatus(a._id, 'checked-in')}
                           >
                             Check In
@@ -175,7 +171,7 @@ export default function AppointmentsPage() {
                         {a.status === 'checked-in' && (
                           <button
                             type="button"
-                            className="btn btn-primary btn-sm"
+                            className="btn btn-sm btn-carelink"
                             onClick={() => updateStatus(a._id, 'in-progress')}
                           >
                             Start Visit
@@ -184,7 +180,7 @@ export default function AppointmentsPage() {
                         {a.status === 'in-progress' && (
                           <button
                             type="button"
-                            className="btn btn-primary btn-sm"
+                            className="btn btn-sm btn-carelink"
                             onClick={() => updateStatus(a._id, 'completed')}
                           >
                             Complete
@@ -193,7 +189,7 @@ export default function AppointmentsPage() {
                         {['scheduled', 'checked-in'].includes(a.status) && (
                           <button
                             type="button"
-                            className="btn btn-danger btn-sm"
+                            className="btn btn-sm btn-outline-danger"
                             onClick={() => updateStatus(a._id, 'cancelled')}
                           >
                             Cancel
@@ -210,18 +206,18 @@ export default function AppointmentsPage() {
       </div>
 
       {showModal && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <div className="modal-header">
-              <h3>Schedule Appointment</h3>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowModal(false)}>
+        <div className="modal-backdrop-custom">
+          <div className="modal-panel">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h3 className="h5 fw-bold mb-0">Schedule Appointment</h3>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowModal(false)}>
                 <X size={16} />
               </button>
             </div>
-            <form onSubmit={handleBook} className="form-grid">
-              <div className="field full">
-                <label>Patient *</label>
-                <select required value={form.patient} onChange={(e) => setForm({ ...form, patient: e.target.value })}>
+            <form onSubmit={handleBook} className="row g-3">
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Patient *</label>
+                <select className="form-select" required value={form.patient} onChange={(e) => setForm({ ...form, patient: e.target.value })}>
                   <option value="">Select a patient...</option>
                   {patients.map((p) => (
                     <option key={p._id} value={p._id}>
@@ -230,10 +226,10 @@ export default function AppointmentsPage() {
                   ))}
                 </select>
               </div>
-              <div className="field full">
-                <label>Attending Physician</label>
-                <select value={form.doctor} onChange={(e) => setForm({ ...form, doctor: e.target.value })}>
-                  <option value="">Assign to current clinician</option>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Attending Physician *</label>
+                <select className="form-select" required value={form.doctor} onChange={(e) => setForm({ ...form, doctor: e.target.value })}>
+                  <option value="">Select physician...</option>
                   {doctors.map((d) => (
                     <option key={d._id} value={d._id}>
                       {d.name} ({d.specialty})
@@ -241,18 +237,19 @@ export default function AppointmentsPage() {
                   ))}
                 </select>
               </div>
-              <div className="field">
-                <label>Date & Time *</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Date & Time *</label>
                 <input
                   type="datetime-local"
+                  className="form-control"
                   required
                   value={form.scheduledAt}
                   onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Visit Type</label>
-                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Visit Type</label>
+                <select className="form-select" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
                   <option value="consultation">Consultation</option>
                   <option value="follow-up">Follow-Up</option>
                   <option value="lab-review">Lab Review</option>
@@ -260,34 +257,35 @@ export default function AppointmentsPage() {
                   <option value="emergency">Emergency</option>
                 </select>
               </div>
-              <div className="field">
-                <label>Duration (minutes)</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Duration (minutes)</label>
                 <input
                   type="number"
+                  className="form-control"
                   min={10}
                   max={240}
                   value={form.durationMinutes}
                   onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Room / Virtual Link</label>
-                <input value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Room / Virtual Link</label>
+                <input className="form-control" value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
               </div>
-              <div className="field full">
-                <label>Reason for Visit *</label>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Reason for Visit *</label>
                 <input
+                  className="form-control"
                   required
-                  placeholder="Annual wellness exam & medication check"
                   value={form.reason}
                   onChange={(e) => setForm({ ...form, reason: e.target.value })}
                 />
               </div>
-              <div className="field full" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>
+              <div className="col-12 d-flex justify-content-end gap-2 pt-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
+                <button type="submit" className="btn btn-carelink">
                   Confirm Appointment
                 </button>
               </div>
@@ -298,4 +296,3 @@ export default function AppointmentsPage() {
     </div>
   );
 }
-

@@ -4,24 +4,50 @@ import {
   AlertTriangle,
   ArrowLeft,
   Calendar,
+  Edit2,
   FileText,
+  KeyRound,
   Pill,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 
 export default function PatientChartPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isStaff = user?.role === 'staff';
+  const isDoctorOrAdmin = user?.role === 'doctor' || user?.role === 'admin';
+  const canDelete = user?.role === 'staff' || user?.role === 'admin';
+
   const [record, setRecord] = useState(null);
+  const [doctors, setDoctors] = useState([]);
   const [tab, setTab] = useState('notes');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [showRxModal, setShowRxModal] = useState(false);
+  const [showEditAdminModal, setShowEditAdminModal] = useState(false);
+  const [showPortalModal, setShowPortalModal] = useState(false);
+
+  const [adminForm, setAdminForm] = useState({
+    firstName: '',
+    lastName: '',
+    phone: '',
+    email: '',
+    address: '',
+    insuranceProvider: '',
+    insurancePolicy: '',
+    emergencyName: '',
+    emergencyPhone: '',
+    assignedDoctor: '',
+  });
+
+  const [portalForm, setPortalForm] = useState({ email: '', password: '' });
 
   const [noteForm, setNoteForm] = useState({
     chiefComplaint: '',
@@ -55,6 +81,20 @@ export default function PatientChartPage() {
     try {
       const data = await api.get(`/patients/${id}`);
       setRecord(data);
+      const p = data.patient;
+      setAdminForm({
+        firstName: p.firstName || '',
+        lastName: p.lastName || '',
+        phone: p.phone || '',
+        email: p.email || '',
+        address: p.address || '',
+        insuranceProvider: p.insurance?.provider || '',
+        insurancePolicy: p.insurance?.policyNumber || '',
+        emergencyName: p.emergencyContact?.name || '',
+        emergencyPhone: p.emergencyContact?.phone || '',
+        assignedDoctor: p.assignedDoctor?._id || '',
+      });
+      setPortalForm({ email: p.email || '', password: '' });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -64,11 +104,54 @@ export default function PatientChartPage() {
 
   useEffect(() => {
     loadChart();
+    api
+      .get('/auth/doctors')
+      .then(setDoctors)
+      .catch(() => {});
   }, [loadChart]);
 
   const handleStatusChange = async (newStatus) => {
     try {
       await api.put(`/patients/${id}`, { status: newStatus });
+      loadChart();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleSaveAdminInfo = async (e) => {
+    e.preventDefault();
+    setError('');
+    try {
+      await api.put(`/patients/${id}`, {
+        firstName: adminForm.firstName,
+        lastName: adminForm.lastName,
+        phone: adminForm.phone,
+        email: adminForm.email,
+        address: adminForm.address,
+        assignedDoctor: adminForm.assignedDoctor || null,
+        insurance: {
+          provider: adminForm.insuranceProvider,
+          policyNumber: adminForm.insurancePolicy,
+        },
+        emergencyContact: {
+          name: adminForm.emergencyName,
+          phone: adminForm.emergencyPhone,
+        },
+      });
+      setShowEditAdminModal(false);
+      loadChart();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleCreatePortalAccount = async (e) => {
+    e.preventDefault();
+    setError('');
+    try {
+      await api.post(`/patients/${id}/account`, portalForm);
+      setShowPortalModal(false);
       loadChart();
     } catch (err) {
       setError(err.message);
@@ -168,139 +251,192 @@ export default function PatientChartPage() {
     }
   };
 
-  if (loading) return <div className="card">Loading patient electronic chart...</div>;
-  if (error) return <div className="alert-error">{error}</div>;
+  if (loading) return <div className="card p-4">Loading patient electronic chart...</div>;
+  if (error) return <div className="alert alert-danger">{error}</div>;
   if (!record) return null;
 
   const { patient, notes, prescriptions, appointments } = record;
   const age = Math.floor((Date.now() - new Date(patient.dateOfBirth).getTime()) / (365.25 * 24 * 3600 * 1000));
 
   return (
-    <div>
-      <div className="toolbar">
-        <Link to="/patients" className="btn btn-secondary btn-sm">
+    <div className="d-grid gap-3">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <Link to="/patients" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
           <ArrowLeft size={15} /> Back to Patients
         </Link>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowNoteModal(true)}>
-            <Plus size={15} /> Add SOAP Note
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowRxModal(true)}>
-            <Pill size={15} /> Write Prescription
-          </button>
-          <button type="button" className="btn btn-danger btn-sm" onClick={handleDeletePatient}>
-            <Trash2 size={15} /> Delete Chart
-          </button>
+        <div className="d-flex flex-wrap gap-2">
+          {isStaff && (
+            <>
+              <button
+                type="button"
+                className="btn btn-sm btn-carelink d-inline-flex align-items-center gap-1"
+                onClick={() => setShowEditAdminModal(true)}
+              >
+                <Edit2 size={15} /> Edit Administrative Info
+              </button>
+              {!patient.userAccount && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                  onClick={() => setShowPortalModal(true)}
+                >
+                  <KeyRound size={15} /> Create Portal Account
+                </button>
+              )}
+            </>
+          )}
+          {isDoctorOrAdmin && (
+            <>
+              <button
+                type="button"
+                className="btn btn-sm btn-carelink d-inline-flex align-items-center gap-1"
+                onClick={() => setShowNoteModal(true)}
+              >
+                <Plus size={15} /> Add SOAP Note
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                onClick={() => setShowRxModal(true)}
+              >
+                <Pill size={15} /> Write Prescription
+              </button>
+            </>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+              onClick={handleDeletePatient}
+            >
+              <Trash2 size={15} /> Delete Chart
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Patient Banner */}
-      <div className="card" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0 }}>
-                {patient.firstName} {patient.lastName}
-              </h2>
-              <span className="badge badge-slate">{patient.mrn}</span>
-              <StatusBadge status={patient.status} />
+      <div className="card shadow-sm border-0">
+        <div className="card-body">
+          <div className="d-flex justify-content-between flex-wrap gap-3">
+            <div>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <h2 className="h4 fw-bold mb-0">
+                  {patient.firstName} {patient.lastName}
+                </h2>
+                <span className="badge text-bg-secondary">{patient.mrn}</span>
+                <StatusBadge status={patient.status} />
+                {patient.userAccount ? (
+                  <span className="badge text-bg-success">Portal Login Active</span>
+                ) : (
+                  <span className="badge text-bg-light border text-dark">No Portal Login</span>
+                )}
+              </div>
+              <div className="text-secondary small mt-2">
+                {age} yrs • {patient.gender} • Blood Group: <strong>{patient.bloodGroup}</strong> • Phone: {patient.phone}
+                {patient.email ? ` • ${patient.email}` : ''}
+              </div>
+              <div className="text-muted small mt-1">
+                Attending: <strong>{patient.assignedDoctor?.name || 'Unassigned'}</strong> • Insurance:{' '}
+                {patient.insurance?.provider || 'Self-Pay'}{' '}
+                {patient.insurance?.policyNumber ? `(${patient.insurance.policyNumber})` : ''}
+              </div>
             </div>
-            <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: 6 }}>
-              {age} yrs • {patient.gender} • Blood Group: <strong>{patient.bloodGroup}</strong> • Phone: {patient.phone}
-              {patient.email ? ` • ${patient.email}` : ''}
-            </div>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem', marginTop: 4 }}>
-              Attending: <strong>{patient.assignedDoctor?.name || 'Unassigned'}</strong> • Insurance:{' '}
-              {patient.insurance?.provider || 'Self-Pay'}{' '}
-              {patient.insurance?.policyNumber ? `(${patient.insurance.policyNumber})` : ''}
-            </div>
-          </div>
 
-          <div className="field" style={{ minWidth: 170 }}>
-            <label>Update Care Status</label>
-            <select value={patient.status} onChange={(e) => handleStatusChange(e.target.value)}>
-              <option value="active">Active</option>
-              <option value="outpatient">Outpatient</option>
-              <option value="inpatient">Inpatient</option>
-              <option value="critical">Critical</option>
-              <option value="discharged">Discharged</option>
-            </select>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
-            <AlertTriangle size={16} color="var(--danger)" />
-            <strong>Allergies:</strong>
-            {patient.allergies?.length ? (
-              patient.allergies.map((a) => (
-                <span key={a} className="badge badge-red">
-                  {a}
-                </span>
-              ))
-            ) : (
-              <span style={{ color: 'var(--text-muted)' }}>NKDA</span>
+            {(isStaff || user?.role === 'doctor') && (
+              <div style={{ minWidth: 180 }}>
+                <label className="form-label small fw-semibold mb-1">Update Care Status</label>
+                <select
+                  className="form-select form-select-sm"
+                  value={patient.status}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                >
+                  <option value="active">Active</option>
+                  <option value="outpatient">Outpatient</option>
+                  <option value="inpatient">Inpatient</option>
+                  <option value="critical">Critical</option>
+                  <option value="discharged">Discharged</option>
+                </select>
+              </div>
             )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', marginLeft: 12 }}>
-            <strong>Chronic Conditions:</strong>
-            {patient.chronicConditions?.length ? (
-              patient.chronicConditions.map((c) => (
-                <span key={c} className="badge badge-amber">
-                  {c}
-                </span>
-              ))
-            ) : (
-              <span style={{ color: 'var(--text-muted)' }}>None</span>
-            )}
+
+          <div className="d-flex flex-wrap gap-3 mt-3 pt-3 border-top small">
+            <div className="d-flex align-items-center gap-2">
+              <AlertTriangle size={16} className="text-danger" />
+              <strong>Allergies:</strong>
+              {patient.allergies?.length ? (
+                patient.allergies.map((a) => (
+                  <span key={a} className="badge text-bg-danger">
+                    {a}
+                  </span>
+                ))
+              ) : (
+                <span className="text-muted">NKDA</span>
+              )}
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              <strong>Chronic Conditions:</strong>
+              {patient.chronicConditions?.length ? (
+                patient.chronicConditions.map((c) => (
+                  <span key={c} className="badge text-bg-warning">
+                    {c}
+                  </span>
+                ))
+              ) : (
+                <span className="text-muted">None</span>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="tabs">
-        <button type="button" className={`tab-btn ${tab === 'notes' ? 'active' : ''}`} onClick={() => setTab('notes')}>
-          <FileText size={15} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-          SOAP Notes & Vitals ({notes.length})
-        </button>
-        <button
-          type="button"
-          className={`tab-btn ${tab === 'prescriptions' ? 'active' : ''}`}
-          onClick={() => setTab('prescriptions')}
-        >
-          <Pill size={15} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-          Medications ({prescriptions.length})
-        </button>
-        <button
-          type="button"
-          className={`tab-btn ${tab === 'appointments' ? 'active' : ''}`}
-          onClick={() => setTab('appointments')}
-        >
-          <Calendar size={15} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-          Visits ({appointments.length})
-        </button>
-      </div>
+      <ul className="nav nav-tabs">
+        <li className="nav-item">
+          <button
+            type="button"
+            className={`nav-link ${tab === 'notes' ? 'active fw-semibold' : ''}`}
+            onClick={() => setTab('notes')}
+          >
+            <FileText size={15} className="me-1" /> SOAP Notes & Vitals ({notes.length})
+          </button>
+        </li>
+        <li className="nav-item">
+          <button
+            type="button"
+            className={`nav-link ${tab === 'prescriptions' ? 'active fw-semibold' : ''}`}
+            onClick={() => setTab('prescriptions')}
+          >
+            <Pill size={15} className="me-1" /> Medications ({prescriptions.length})
+          </button>
+        </li>
+        <li className="nav-item">
+          <button
+            type="button"
+            className={`nav-link ${tab === 'appointments' ? 'active fw-semibold' : ''}`}
+            onClick={() => setTab('appointments')}
+          >
+            <Calendar size={15} className="me-1" /> Visits ({appointments.length})
+          </button>
+        </li>
+      </ul>
 
       {tab === 'notes' && (
-        <div style={{ display: 'grid', gap: 16 }}>
+        <div className="d-grid gap-3">
           {notes.length === 0 ? (
-            <div className="card" style={{ color: 'var(--text-muted)' }}>
-              No clinical encounters recorded for this patient yet.
-            </div>
+            <div className="card p-4 text-muted">No clinical encounters recorded for this patient yet.</div>
           ) : (
             notes.map((n) => (
-              <div key={n._id} className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <div key={n._id} className="card shadow-sm border-0 p-3">
+                <div className="d-flex justify-content-between flex-wrap gap-2">
                   <div>
-                    <strong style={{ fontSize: '1.02rem' }}>{n.chiefComplaint}</strong>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                      {n.doctor?.name} ({n.doctor?.specialty || 'Clinician'}) •{' '}
-                      {new Date(n.visitDate).toLocaleString()}
+                    <strong className="fs-6">{n.chiefComplaint}</strong>
+                    <div className="small text-muted">
+                      {n.doctor?.name} ({n.doctor?.specialty || 'Clinician'}) • {new Date(n.visitDate).toLocaleString()}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <div className="d-flex gap-1 flex-wrap">
                     {n.diagnoses?.map((d, idx) => (
-                      <span key={idx} className="badge badge-blue">
+                      <span key={idx} className="badge text-bg-info">
                         {d.code}: {d.description}
                       </span>
                     ))}
@@ -308,67 +444,41 @@ export default function PatientChartPage() {
                 </div>
 
                 {n.vitals && (
-                  <div className="vitals-grid">
+                  <div className="d-flex flex-wrap gap-2 my-2 small">
                     {n.vitals.bpSystolic && (
-                      <div className="vital-pill">
-                        <span>Blood Pressure</span>
-                        <strong>
-                          {n.vitals.bpSystolic}/{n.vitals.bpDiastolic} mmHg
-                        </strong>
-                      </div>
+                      <span className="badge text-bg-light border">
+                        BP: {n.vitals.bpSystolic}/{n.vitals.bpDiastolic} mmHg
+                      </span>
                     )}
                     {n.vitals.heartRate && (
-                      <div className="vital-pill">
-                        <span>Heart Rate</span>
-                        <strong>{n.vitals.heartRate} bpm</strong>
-                      </div>
+                      <span className="badge text-bg-light border">HR: {n.vitals.heartRate} bpm</span>
                     )}
                     {n.vitals.temperatureF && (
-                      <div className="vital-pill">
-                        <span>Temperature</span>
-                        <strong>{n.vitals.temperatureF} °F</strong>
-                      </div>
+                      <span className="badge text-bg-light border">Temp: {n.vitals.temperatureF} °F</span>
                     )}
                     {n.vitals.oxygenSaturation && (
-                      <div className="vital-pill">
-                        <span>SpO2</span>
-                        <strong>{n.vitals.oxygenSaturation}%</strong>
-                      </div>
+                      <span className="badge text-bg-light border">SpO2: {n.vitals.oxygenSaturation}%</span>
                     )}
                     {n.vitals.weightKg && (
-                      <div className="vital-pill">
-                        <span>Weight</span>
-                        <strong>{n.vitals.weightKg} kg</strong>
-                      </div>
+                      <span className="badge text-bg-light border">Weight: {n.vitals.weightKg} kg</span>
                     )}
                   </div>
                 )}
 
-                <div className="grid-2" style={{ marginTop: 10, fontSize: '0.88rem' }}>
-                  <div>
+                <div className="row g-2 small mt-1">
+                  <div className="col-md-6">
                     <strong>S (Subjective):</strong> {n.soap?.subjective || '—'}
                   </div>
-                  <div>
+                  <div className="col-md-6">
                     <strong>O (Objective):</strong> {n.soap?.objective || '—'}
                   </div>
-                  <div>
+                  <div className="col-md-6">
                     <strong>A (Assessment):</strong> {n.soap?.assessment || '—'}
                   </div>
-                  <div>
+                  <div className="col-md-6">
                     <strong>P (Plan):</strong> {n.soap?.plan || '—'}
                   </div>
                 </div>
-
-                {n.labOrders?.length > 0 && (
-                  <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: '0.84rem' }}>
-                    <strong>Lab / Diagnostic Orders:</strong>{' '}
-                    {n.labOrders.map((l, idx) => (
-                      <span key={idx} className="badge badge-slate" style={{ marginRight: 6 }}>
-                        {l.testName} ({l.status}) {l.result ? `— ${l.result}` : ''}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
             ))
           )}
@@ -376,23 +486,23 @@ export default function PatientChartPage() {
       )}
 
       {tab === 'prescriptions' && (
-        <div className="card" style={{ padding: 0 }}>
-          <div className="table-wrap">
-            <table>
-              <thead>
+        <div className="card shadow-sm border-0">
+          <div className="table-responsive">
+            <table className="table align-middle mb-0">
+              <thead className="table-light">
                 <tr>
                   <th>Medication</th>
                   <th>Dosage & Route</th>
                   <th>Frequency</th>
                   <th>Duration / Refills</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  {isDoctorOrAdmin && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {prescriptions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
+                    <td colSpan={isDoctorOrAdmin ? 6 : 5} className="text-muted py-3">
                       No prescriptions on file.
                     </td>
                   </tr>
@@ -401,38 +511,40 @@ export default function PatientChartPage() {
                     <tr key={rx._id}>
                       <td>
                         <strong>{rx.medicationName}</strong>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{rx.instructions}</div>
+                        <div className="small text-muted">{rx.instructions}</div>
                       </td>
-                      <td>
+                      <td className="small">
                         {rx.dosage} ({rx.route})
                       </td>
-                      <td>{rx.frequency}</td>
-                      <td>
+                      <td className="small">{rx.frequency}</td>
+                      <td className="small">
                         {rx.durationDays} days • {rx.refills} refills
                       </td>
                       <td>
                         <StatusBadge status={rx.status} />
                       </td>
-                      <td>
-                        {rx.status === 'active' && (
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => updateRxStatus(rx._id, 'completed')}
-                            >
-                              Complete
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={() => updateRxStatus(rx._id, 'discontinued')}
-                            >
-                              Stop
-                            </button>
-                          </div>
-                        )}
-                      </td>
+                      {isDoctorOrAdmin && (
+                        <td>
+                          {rx.status === 'active' && (
+                            <div className="d-flex gap-2">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-secondary"
+                                onClick={() => updateRxStatus(rx._id, 'completed')}
+                              >
+                                Complete
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-danger"
+                                onClick={() => updateRxStatus(rx._id, 'discontinued')}
+                              >
+                                Stop
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}
@@ -443,10 +555,10 @@ export default function PatientChartPage() {
       )}
 
       {tab === 'appointments' && (
-        <div className="card" style={{ padding: 0 }}>
-          <div className="table-wrap">
-            <table>
-              <thead>
+        <div className="card shadow-sm border-0">
+          <div className="table-responsive">
+            <table className="table align-middle mb-0">
+              <thead className="table-light">
                 <tr>
                   <th>Date & Time</th>
                   <th>Doctor</th>
@@ -458,17 +570,17 @@ export default function PatientChartPage() {
               <tbody>
                 {appointments.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ color: 'var(--text-muted)' }}>
+                    <td colSpan={5} className="text-muted py-3">
                       No appointments found.
                     </td>
                   </tr>
                 ) : (
                   appointments.map((a) => (
                     <tr key={a._id}>
-                      <td>{new Date(a.scheduledAt).toLocaleString()}</td>
+                      <td className="small">{new Date(a.scheduledAt).toLocaleString()}</td>
                       <td>{a.doctor?.name}</td>
-                      <td style={{ textTransform: 'capitalize' }}>{a.type}</td>
-                      <td>{a.reason}</td>
+                      <td className="text-capitalize small">{a.type}</td>
+                      <td className="small">{a.reason}</td>
                       <td>
                         <StatusBadge status={a.status} />
                       </td>
@@ -481,143 +593,296 @@ export default function PatientChartPage() {
         </div>
       )}
 
-      {/* Add SOAP Note Modal */}
-      {showNoteModal && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <div className="modal-header">
-              <h3>New SOAP Encounter Note</h3>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowNoteModal(false)}>
+      {showEditAdminModal && isStaff && (
+        <div className="modal-backdrop-custom">
+          <div className="modal-panel">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h3 className="h5 fw-bold mb-0">Update Patient Administrative Information</h3>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowEditAdminModal(false)}>
                 <X size={16} />
               </button>
             </div>
-            <form onSubmit={handleAddNote} className="form-grid">
-              <div className="field full">
-                <label>Chief Complaint *</label>
+            <form onSubmit={handleSaveAdminInfo} className="row g-3">
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">First Name *</label>
                 <input
+                  className="form-control"
                   required
-                  placeholder="e.g., Persistent cough and mild fever for 3 days"
+                  value={adminForm.firstName}
+                  onChange={(e) => setAdminForm({ ...adminForm, firstName: e.target.value })}
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Last Name *</label>
+                <input
+                  className="form-control"
+                  required
+                  value={adminForm.lastName}
+                  onChange={(e) => setAdminForm({ ...adminForm, lastName: e.target.value })}
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Phone *</label>
+                <input
+                  className="form-control"
+                  required
+                  value={adminForm.phone}
+                  onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Email</label>
+                <input
+                  type="email"
+                  className="form-control"
+                  value={adminForm.email}
+                  onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
+                />
+              </div>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Address</label>
+                <input
+                  className="form-control"
+                  value={adminForm.address}
+                  onChange={(e) => setAdminForm({ ...adminForm, address: e.target.value })}
+                />
+              </div>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Assigned Physician</label>
+                <select
+                  className="form-select"
+                  value={adminForm.assignedDoctor}
+                  onChange={(e) => setAdminForm({ ...adminForm, assignedDoctor: e.target.value })}
+                >
+                  <option value="">Unassigned</option>
+                  {doctors.map((d) => (
+                    <option key={d._id} value={d._id}>
+                      {d.name} ({d.specialty})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Insurance Provider</label>
+                <input
+                  className="form-control"
+                  value={adminForm.insuranceProvider}
+                  onChange={(e) => setAdminForm({ ...adminForm, insuranceProvider: e.target.value })}
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Policy Number</label>
+                <input
+                  className="form-control"
+                  value={adminForm.insurancePolicy}
+                  onChange={(e) => setAdminForm({ ...adminForm, insurancePolicy: e.target.value })}
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Emergency Contact Name</label>
+                <input
+                  className="form-control"
+                  value={adminForm.emergencyName}
+                  onChange={(e) => setAdminForm({ ...adminForm, emergencyName: e.target.value })}
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Emergency Contact Phone</label>
+                <input
+                  className="form-control"
+                  value={adminForm.emergencyPhone}
+                  onChange={(e) => setAdminForm({ ...adminForm, emergencyPhone: e.target.value })}
+                />
+              </div>
+              <div className="col-12 d-flex justify-content-end gap-2 pt-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowEditAdminModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-carelink">
+                  Save Administrative Info
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showPortalModal && isStaff && (
+        <div className="modal-backdrop-custom">
+          <div className="modal-panel" style={{ maxWidth: 480 }}>
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h3 className="h5 fw-bold mb-0">Create Patient Portal Login</h3>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowPortalModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleCreatePortalAccount} className="d-grid gap-3">
+              <div>
+                <label className="form-label small fw-semibold">Patient Email *</label>
+                <input
+                  type="email"
+                  className="form-control"
+                  required
+                  value={portalForm.email}
+                  onChange={(e) => setPortalForm({ ...portalForm, email: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="form-label small fw-semibold">Initial Password *</label>
+                <input
+                  type="password"
+                  className="form-control"
+                  required
+                  minLength={6}
+                  value={portalForm.password}
+                  onChange={(e) => setPortalForm({ ...portalForm, password: e.target.value })}
+                />
+              </div>
+              <div className="d-flex justify-content-end gap-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowPortalModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-carelink">
+                  Create Patient Account
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showNoteModal && isDoctorOrAdmin && (
+        <div className="modal-backdrop-custom">
+          <div className="modal-panel">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h3 className="h5 fw-bold mb-0">New SOAP Encounter Note</h3>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowNoteModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleAddNote} className="row g-3">
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Chief Complaint *</label>
+                <input
+                  className="form-control"
+                  required
                   value={noteForm.chiefComplaint}
                   onChange={(e) => setNoteForm({ ...noteForm, chiefComplaint: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>BP Systolic (mmHg)</label>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">BP Systolic</label>
                 <input
                   type="number"
-                  placeholder="120"
+                  className="form-control"
                   value={noteForm.bpSystolic}
                   onChange={(e) => setNoteForm({ ...noteForm, bpSystolic: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>BP Diastolic (mmHg)</label>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">BP Diastolic</label>
                 <input
                   type="number"
-                  placeholder="80"
+                  className="form-control"
                   value={noteForm.bpDiastolic}
                   onChange={(e) => setNoteForm({ ...noteForm, bpDiastolic: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Heart Rate (bpm)</label>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">Heart Rate</label>
                 <input
                   type="number"
-                  placeholder="72"
+                  className="form-control"
                   value={noteForm.heartRate}
                   onChange={(e) => setNoteForm({ ...noteForm, heartRate: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Temperature (°F)</label>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">Temp (°F)</label>
                 <input
                   type="number"
                   step="0.1"
-                  placeholder="98.6"
+                  className="form-control"
                   value={noteForm.temperatureF}
                   onChange={(e) => setNoteForm({ ...noteForm, temperatureF: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>SpO2 (%)</label>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">SpO2 (%)</label>
                 <input
                   type="number"
-                  placeholder="98"
+                  className="form-control"
                   value={noteForm.oxygenSaturation}
                   onChange={(e) => setNoteForm({ ...noteForm, oxygenSaturation: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Weight (kg)</label>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">Weight (kg)</label>
                 <input
                   type="number"
                   step="0.1"
-                  placeholder="70"
+                  className="form-control"
                   value={noteForm.weightKg}
                   onChange={(e) => setNoteForm({ ...noteForm, weightKg: e.target.value })}
                 />
               </div>
-              <div className="field full">
-                <label>Subjective</label>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Subjective</label>
                 <textarea
                   rows={2}
+                  className="form-control"
                   value={noteForm.subjective}
                   onChange={(e) => setNoteForm({ ...noteForm, subjective: e.target.value })}
                 />
               </div>
-              <div className="field full">
-                <label>Objective</label>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Objective</label>
                 <textarea
                   rows={2}
+                  className="form-control"
                   value={noteForm.objective}
                   onChange={(e) => setNoteForm({ ...noteForm, objective: e.target.value })}
                 />
               </div>
-              <div className="field full">
-                <label>Assessment</label>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Assessment</label>
                 <textarea
                   rows={2}
+                  className="form-control"
                   value={noteForm.assessment}
                   onChange={(e) => setNoteForm({ ...noteForm, assessment: e.target.value })}
                 />
               </div>
-              <div className="field full">
-                <label>Plan</label>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Plan</label>
                 <textarea
                   rows={2}
+                  className="form-control"
                   value={noteForm.plan}
                   onChange={(e) => setNoteForm({ ...noteForm, plan: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Diagnosis Code (ICD-10)</label>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">Diagnosis Code</label>
                 <input
-                  placeholder="J06.9"
+                  className="form-control"
                   value={noteForm.diagnosisCode}
                   onChange={(e) => setNoteForm({ ...noteForm, diagnosisCode: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Diagnosis Description</label>
+              <div className="col-md-8">
+                <label className="form-label small fw-semibold">Diagnosis Description</label>
                 <input
-                  placeholder="Acute upper respiratory infection"
+                  className="form-control"
                   value={noteForm.diagnosisDesc}
                   onChange={(e) => setNoteForm({ ...noteForm, diagnosisDesc: e.target.value })}
                 />
               </div>
-              <div className="field full">
-                <label>Order Lab Test (optional)</label>
-                <input
-                  placeholder="e.g., Complete Blood Count (CBC)"
-                  value={noteForm.labTest}
-                  onChange={(e) => setNoteForm({ ...noteForm, labTest: e.target.value })}
-                />
-              </div>
-              <div className="field full" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowNoteModal(false)}>
+              <div className="col-12 d-flex justify-content-end gap-2 pt-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowNoteModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
+                <button type="submit" className="btn btn-carelink">
                   Sign & Save Note
                 </button>
               </div>
@@ -626,43 +891,42 @@ export default function PatientChartPage() {
         </div>
       )}
 
-      {/* Write Prescription Modal */}
-      {showRxModal && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <div className="modal-header">
-              <h3>Write E-Prescription</h3>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowRxModal(false)}>
+      {showRxModal && isDoctorOrAdmin && (
+        <div className="modal-backdrop-custom">
+          <div className="modal-panel">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h3 className="h5 fw-bold mb-0">Write E-Prescription</h3>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowRxModal(false)}>
                 <X size={16} />
               </button>
             </div>
             {patient.allergies?.length > 0 && (
-              <div className="alert-error">
+              <div className="alert alert-danger small">
                 <strong>Allergy Warning:</strong> Patient is allergic to {patient.allergies.join(', ')}
               </div>
             )}
-            <form onSubmit={handleAddRx} className="form-grid">
-              <div className="field full">
-                <label>Medication Name *</label>
+            <form onSubmit={handleAddRx} className="row g-3">
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Medication Name *</label>
                 <input
+                  className="form-control"
                   required
-                  placeholder="Amoxicillin"
                   value={rxForm.medicationName}
                   onChange={(e) => setRxForm({ ...rxForm, medicationName: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Dosage *</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Dosage *</label>
                 <input
+                  className="form-control"
                   required
-                  placeholder="500 mg"
                   value={rxForm.dosage}
                   onChange={(e) => setRxForm({ ...rxForm, dosage: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Route</label>
-                <select value={rxForm.route} onChange={(e) => setRxForm({ ...rxForm, route: e.target.value })}>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Route</label>
+                <select className="form-select" value={rxForm.route} onChange={(e) => setRxForm({ ...rxForm, route: e.target.value })}>
                   {['Oral', 'IV', 'IM', 'Topical', 'Inhaled', 'Subcutaneous'].map((r) => (
                     <option key={r} value={r}>
                       {r}
@@ -670,46 +934,49 @@ export default function PatientChartPage() {
                   ))}
                 </select>
               </div>
-              <div className="field full">
-                <label>Frequency *</label>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Frequency *</label>
                 <input
+                  className="form-control"
                   required
-                  placeholder="Every 8 hours with food"
                   value={rxForm.frequency}
                   onChange={(e) => setRxForm({ ...rxForm, frequency: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Duration (Days)</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Duration (Days)</label>
                 <input
                   type="number"
+                  className="form-control"
                   min={1}
                   value={rxForm.durationDays}
                   onChange={(e) => setRxForm({ ...rxForm, durationDays: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Refills</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Refills</label>
                 <input
                   type="number"
+                  className="form-control"
                   min={0}
                   value={rxForm.refills}
                   onChange={(e) => setRxForm({ ...rxForm, refills: e.target.value })}
                 />
               </div>
-              <div className="field full">
-                <label>Patient Instructions</label>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Instructions</label>
                 <textarea
                   rows={2}
+                  className="form-control"
                   value={rxForm.instructions}
                   onChange={(e) => setRxForm({ ...rxForm, instructions: e.target.value })}
                 />
               </div>
-              <div className="field full" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowRxModal(false)}>
+              <div className="col-12 d-flex justify-content-end gap-2 pt-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowRxModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
+                <button type="submit" className="btn btn-carelink">
                   Issue Prescription
                 </button>
               </div>
@@ -720,4 +987,3 @@ export default function PatientChartPage() {
     </div>
   );
 }
-

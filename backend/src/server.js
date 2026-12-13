@@ -4,9 +4,10 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const connectDB = require('./config/db');
-const seedIfEmpty = require('./seedData');
+const { seedIfEmpty } = require('./seedData');
 
 const authRoutes = require('./routes/authRoutes');
+const userRoutes = require('./routes/userRoutes');
 const patientRoutes = require('./routes/patientRoutes');
 const appointmentRoutes = require('./routes/appointmentRoutes');
 const clinicalNoteRoutes = require('./routes/clinicalNoteRoutes');
@@ -23,13 +24,16 @@ app.use(
   })
 );
 app.use(express.json({ limit: '2mb' }));
-app.use(morgan('dev'));
+if (process.env.NODE_ENV !== 'test') {
+  app.use(morgan('dev'));
+}
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'CareLink EHR API', timestamp: new Date().toISOString() });
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/patients', patientRoutes);
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/notes', clinicalNoteRoutes);
@@ -37,7 +41,9 @@ app.use('/api/prescriptions', prescriptionRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
 app.use((err, _req, res, _next) => {
-  console.error(err);
+  if (process.env.NODE_ENV !== 'test') {
+    console.error(err);
+  }
   if (err.name === 'ValidationError') {
     const messages = Object.values(err.errors).map((e) => e.message);
     return res.status(400).json({ message: messages.join(', ') });
@@ -53,19 +59,22 @@ app.use((err, _req, res, _next) => {
 
 const PORT = process.env.PORT || 5000;
 
-(async () => {
-  try {
-    await connectDB();
-    const seedResult = await seedIfEmpty();
-    if (seedResult.seeded) {
-      console.log(seedResult.message);
+if (require.main === module) {
+  (async () => {
+    try {
+      await connectDB();
+      const seedResult = await seedIfEmpty();
+      if (seedResult.seeded) {
+        console.log(seedResult.message);
+      }
+      app.listen(PORT, () => {
+        console.log(`CareLink EHR API listening on http://localhost:${PORT}`);
+      });
+    } catch (error) {
+      console.error('Failed to start server:', error.message);
+      process.exit(1);
     }
-    app.listen(PORT, () => {
-      console.log(`CareLink EHR API listening on http://localhost:${PORT}`);
-    });
-  } catch (error) {
-    console.error('Failed to start server:', error.message);
-    process.exit(1);
-  }
-})();
+  })();
+}
 
+module.exports = app;

@@ -1,21 +1,36 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider, getDashboardPath, useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
+import AdminUsersPage from './pages/AdminUsersPage';
+import StaffDashboardPage from './pages/StaffDashboardPage';
+import DoctorDashboardPage from './pages/DoctorDashboardPage';
+import PatientDashboardPage from './pages/PatientDashboardPage';
 import PatientsPage from './pages/PatientsPage';
 import PatientChartPage from './pages/PatientChartPage';
 import AppointmentsPage from './pages/AppointmentsPage';
 import ClinicalNotesPage from './pages/ClinicalNotesPage';
 import PrescriptionsPage from './pages/PrescriptionsPage';
 
+function RoleRoute({ allowedRoles, children }) {
+  const { user } = useAuth();
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (!allowedRoles.includes(user.role)) {
+    return <Navigate to={getDashboardPath(user.role)} replace />;
+  }
+  return children;
+}
+
 function AppRoutes() {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="min-vh-100 d-flex align-items-center justify-content-center">
         Loading CareLink EHR...
       </div>
     );
@@ -24,21 +39,106 @@ function AppRoutes() {
   if (!user) {
     return (
       <Routes>
-        <Route path="*" element={<LoginPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
   }
 
+  const homePath = getDashboardPath(user.role);
+
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/patients" element={<PatientsPage />} />
-        <Route path="/patients/:id" element={<PatientChartPage />} />
-        <Route path="/appointments" element={<AppointmentsPage />} />
-        <Route path="/notes" element={<ClinicalNotesPage />} />
-        <Route path="/prescriptions" element={<PrescriptionsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/" element={<Navigate to={homePath} replace />} />
+        <Route path="/login" element={<Navigate to={homePath} replace />} />
+
+        <Route
+          path="/admin"
+          element={
+            <RoleRoute allowedRoles={['admin']}>
+              <AdminDashboardPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            <RoleRoute allowedRoles={['admin']}>
+              <AdminUsersPage />
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="/staff"
+          element={
+            <RoleRoute allowedRoles={['staff']}>
+              <StaffDashboardPage />
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="/doctor"
+          element={
+            <RoleRoute allowedRoles={['doctor']}>
+              <DoctorDashboardPage />
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="/patient"
+          element={
+            <RoleRoute allowedRoles={['patient']}>
+              <PatientDashboardPage />
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="/patients"
+          element={
+            <RoleRoute allowedRoles={['admin', 'staff', 'doctor']}>
+              <PatientsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/patients/:id"
+          element={
+            <RoleRoute allowedRoles={['admin', 'staff', 'doctor']}>
+              <PatientChartPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/appointments"
+          element={
+            <RoleRoute allowedRoles={['admin', 'staff', 'doctor']}>
+              <AppointmentsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/notes"
+          element={
+            <RoleRoute allowedRoles={['admin', 'staff', 'doctor']}>
+              <ClinicalNotesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/prescriptions"
+          element={
+            <RoleRoute allowedRoles={['admin', 'staff', 'doctor']}>
+              <PrescriptionsPage />
+            </RoleRoute>
+          }
+        />
+
+        <Route path="*" element={<Navigate to={homePath} replace />} />
       </Routes>
     </Layout>
   );

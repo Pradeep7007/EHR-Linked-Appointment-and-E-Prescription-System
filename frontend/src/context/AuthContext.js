@@ -3,6 +3,21 @@ import { api } from '../api/client';
 
 const AuthContext = createContext(null);
 
+export function getDashboardPath(role) {
+  switch (role) {
+    case 'admin':
+      return '/admin';
+    case 'staff':
+      return '/staff';
+    case 'doctor':
+      return '/doctor';
+    case 'patient':
+      return '/patient';
+    default:
+      return '/login';
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
@@ -45,14 +60,6 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  const register = async (payload) => {
-    const data = await api.post('/auth/register', payload);
-    localStorage.setItem('carelink_token', data.token);
-    localStorage.setItem('carelink_user', JSON.stringify(data.user));
-    setUser(data.user);
-    return data.user;
-  };
-
   const logout = () => {
     localStorage.removeItem('carelink_token');
     localStorage.removeItem('carelink_user');
@@ -60,11 +67,10 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export const useAuth = () => useContext(AuthContext);
-

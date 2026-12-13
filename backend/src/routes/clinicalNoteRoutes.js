@@ -1,6 +1,7 @@
 const express = require('express');
 const ClinicalNote = require('../models/ClinicalNote');
-const { protect } = require('../middleware/auth');
+const Patient = require('../models/Patient');
+const { protect, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -9,7 +10,17 @@ router.use(protect);
 router.get('/', async (req, res, next) => {
   try {
     const { patientId } = req.query;
-    const query = patientId ? { patient: patientId } : {};
+    const query = {};
+
+    if (req.user.role === 'patient') {
+      const ownPatient = await Patient.findOne({ userAccount: req.user._id });
+      if (!ownPatient) {
+        return res.json([]);
+      }
+      query.patient = ownPatient._id;
+    } else if (patientId) {
+      query.patient = patientId;
+    }
 
     const notes = await ClinicalNote.find(query)
       .populate('patient', 'firstName lastName mrn')
@@ -22,7 +33,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', async (req, res, next) => {
+router.post('/', authorize('doctor', 'admin'), async (req, res, next) => {
   try {
     const note = await ClinicalNote.create({
       ...req.body,
@@ -38,7 +49,7 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-router.put('/:id', async (req, res, next) => {
+router.put('/:id', authorize('doctor', 'admin'), async (req, res, next) => {
   try {
     const updated = await ClinicalNote.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
@@ -56,7 +67,7 @@ router.put('/:id', async (req, res, next) => {
   }
 });
 
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', authorize('doctor', 'admin'), async (req, res, next) => {
   try {
     const deleted = await ClinicalNote.findByIdAndDelete(req.params.id);
     if (!deleted) {
@@ -69,4 +80,3 @@ router.delete('/:id', async (req, res, next) => {
 });
 
 module.exports = router;
-

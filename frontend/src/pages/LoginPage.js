@@ -1,19 +1,13 @@
 import React, { useState } from 'react';
-import { HeartPulse, ShieldCheck, Stethoscope } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { HeartPulse, Lock, ShieldCheck, Stethoscope } from 'lucide-react';
+import { getDashboardPath, useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
-  const { login, register } = useAuth();
-  const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    role: 'doctor',
-    specialty: '',
-    department: 'General Medicine',
-    licenseNumber: '',
-  });
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -22,11 +16,8 @@ export default function LoginPage() {
     setError('');
     setSubmitting(true);
     try {
-      if (mode === 'login') {
-        await login(form.email, form.password);
-      } else {
-        await register(form);
-      }
+      const loggedInUser = await login(email, password);
+      navigate(getDashboardPath(loggedInUser.role), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -34,169 +25,136 @@ export default function LoginPage() {
     }
   };
 
-  const fillDemo = (email) => {
-    setMode('login');
-    setForm((prev) => ({ ...prev, email, password: 'Password123!' }));
+  const fillDemo = (demoEmail, demoPassword) => {
+    setEmail(demoEmail);
+    setPassword(demoPassword);
     setError('');
   };
 
   return (
-    <div className="auth-page">
-      <section className="auth-hero">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div className="brand-icon" style={{ width: 44, height: 44 }}>
-              <HeartPulse size={24} />
+    <div className="container-fluid min-vh-100 px-0">
+      <div className="row g-0 min-vh-100">
+        <div className="col-lg-6 auth-hero p-5 d-flex flex-column justify-content-between">
+          <div>
+            <div className="d-flex align-items-center gap-3 mb-4">
+              <div className="brand-icon" style={{ width: 44, height: 44 }}>
+                <HeartPulse size={24} />
+              </div>
+              <span className="fs-4 fw-bold">CareLink EHR</span>
             </div>
-            <span style={{ fontWeight: 700, fontSize: '1.25rem' }}>CareLink EHR</span>
+            <h1 className="display-6 fw-bold mb-3">
+              Controlled Hospital Access & Electronic Health Records.
+            </h1>
+            <p className="text-light text-opacity-75" style={{ maxWidth: 480, lineHeight: 1.65 }}>
+              Role-governed access for Hospital Administrators, Admissions Staff, Attending
+              Physicians, and Patients. All accounts are provisioned internally to protect patient
+              health data.
+            </p>
           </div>
-          <h1>Connected Clinical Records, Built for Care Teams.</h1>
-          <p style={{ color: '#cbd5e1', maxWidth: 460, lineHeight: 1.6 }}>
-            Manage longitudinal patient charts, structured SOAP encounter notes, vital signs,
-            appointments, and e-prescriptions in a single secure workspace backed by MongoDB Atlas.
-          </p>
+
+          <div className="d-grid gap-3" style={{ maxWidth: 440 }}>
+            <div className="d-flex align-items-center gap-3">
+              <ShieldCheck size={20} color="#5eead4" />
+              <span className="small text-light text-opacity-90">
+                Admin-controlled provisioning for Staff and Doctor accounts
+              </span>
+            </div>
+            <div className="d-flex align-items-center gap-3">
+              <Stethoscope size={20} color="#5eead4" />
+              <span className="small text-light text-opacity-90">
+                Dedicated clinical workspaces and scoped Patient Health Portal
+              </span>
+            </div>
+            <div className="d-flex align-items-center gap-3">
+              <Lock size={20} color="#5eead4" />
+              <span className="small text-light text-opacity-90">
+                Zero public registration with strict server-side role authorization
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div style={{ display: 'grid', gap: 14, maxWidth: 440 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Stethoscope size={20} color="#5eead4" />
-            <span style={{ fontSize: '0.92rem', color: '#e2e8f0' }}>
-              Structured SOAP notes, ICD-10 diagnoses & vitals tracking
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <ShieldCheck size={20} color="#5eead4" />
-            <span style={{ fontSize: '0.92rem', color: '#e2e8f0' }}>
-              Role-based clinician access with instant allergy alerts
-            </span>
-          </div>
-        </div>
-      </section>
+        <div className="col-lg-6 d-flex align-items-center justify-content-center p-4 bg-light">
+          <div className="card shadow-sm border-0 p-4 w-100" style={{ maxWidth: 440, borderRadius: 16 }}>
+            <div className="card-body">
+              <h2 className="h4 fw-bold mb-1">Sign In to CareLink</h2>
+              <p className="text-muted small mb-4">
+                Enter your hospital-issued credentials to access your role portal.
+              </p>
 
-      <section className="auth-card-wrap">
-        <div className="auth-card">
-          <div className="tabs" style={{ marginBottom: 20 }}>
-            <button
-              type="button"
-              className={`tab-btn ${mode === 'login' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
-            >
-              Clinician Sign In
-            </button>
-            <button
-              type="button"
-              className={`tab-btn ${mode === 'register' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('register');
-                setError('');
-              }}
-            >
-              Register Staff
-            </button>
-          </div>
+              {error && (
+                <div className="alert alert-danger py-2 small" role="alert">
+                  {error}
+                </div>
+              )}
 
-          {error && <div className="alert-error">{error}</div>}
-
-          <form onSubmit={handleSubmit} className="form-grid">
-            {mode === 'register' && (
-              <>
-                <div className="field full">
-                  <label>Full Name</label>
+              <form onSubmit={handleSubmit} className="d-grid gap-3">
+                <div>
+                  <label className="form-label small fw-semibold">Email Address</label>
                   <input
+                    type="email"
+                    className="form-control"
                     required
-                    placeholder="Dr. Jordan Patel"
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="name@carelink.org"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
-                <div className="field">
-                  <label>Role</label>
-                  <select
-                    value={form.role}
-                    onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  >
-                    <option value="doctor">Physician (Doctor)</option>
-                    <option value="nurse">Registered Nurse</option>
-                    <option value="receptionist">Front Desk / Reception</option>
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Specialty</label>
+
+                <div>
+                  <label className="form-label small fw-semibold">Password</label>
                   <input
-                    placeholder="Internal Medicine"
-                    value={form.specialty}
-                    onChange={(e) => setForm({ ...form, specialty: e.target.value })}
+                    type="password"
+                    className="form-control"
+                    required
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                   />
                 </div>
-              </>
-            )}
 
-            <div className="field full">
-              <label>Work Email</label>
-              <input
-                type="email"
-                required
-                placeholder="elena.vance@carelink.org"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-            </div>
+                <button type="submit" className="btn btn-carelink fw-semibold py-2 mt-1" disabled={submitting}>
+                  {submitting ? 'Signing In...' : 'Sign In'}
+                </button>
+              </form>
 
-            <div className="field full">
-              <label>Password</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                placeholder="••••••••"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-            </div>
-
-            <div className="field full" style={{ marginTop: 6 }}>
-              <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting
-                  ? 'Please wait...'
-                  : mode === 'login'
-                  ? 'Sign In to CareLink'
-                  : 'Create Clinical Account'}
-              </button>
-            </div>
-          </form>
-
-          <div className="demo-box">
-            <div style={{ fontWeight: 700, marginBottom: 6 }}>Demo Clinician Accounts (click to fill):</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => fillDemo('elena.vance@carelink.org')}
-              >
-                Dr. Elena Vance
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => fillDemo('marcus.chen@carelink.org')}
-              >
-                Dr. Marcus Chen
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => fillDemo('sarah.jenkins@carelink.org')}
-              >
-                Nurse Sarah
-              </button>
+              <div className="alert alert-info mt-4 mb-0 small">
+                <div className="fw-semibold mb-2">Seeded Role Accounts (click to fill):</div>
+                <div className="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-dark"
+                    onClick={() => fillDemo('admin@carelink.org', 'AdminCareLink!2026')}
+                  >
+                    Admin
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary"
+                    onClick={() => fillDemo('sarah.jenkins@carelink.org', 'Password123!')}
+                  >
+                    Staff
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-success"
+                    onClick={() => fillDemo('elena.vance@carelink.org', 'Password123!')}
+                  >
+                    Doctor
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() => fillDemo('amelia.hart@example.com', 'Password123!')}
+                  >
+                    Patient
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 }
-

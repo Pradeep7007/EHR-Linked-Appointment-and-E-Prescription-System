@@ -3,6 +3,11 @@ const mongoose = require('mongoose');
 const patientSchema = new mongoose.Schema(
   {
     mrn: { type: String, unique: true, trim: true },
+    userAccount: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
     firstName: { type: String, required: true, trim: true },
     lastName: { type: String, required: true, trim: true },
     dateOfBirth: { type: Date, required: true },
@@ -54,4 +59,3 @@ patientSchema.pre('save', async function (next) {
 });
 
 module.exports = mongoose.model('Patient', patientSchema);
-

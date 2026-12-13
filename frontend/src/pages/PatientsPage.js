@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Search, UserPlus, X } from 'lucide-react';
 import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 
 const INITIAL_PATIENT = {
@@ -12,6 +13,8 @@ const INITIAL_PATIENT = {
   bloodGroup: 'O+',
   phone: '',
   email: '',
+  accountPassword: '',
+  createLoginAccount: true,
   address: '',
   allergiesText: '',
   conditionsText: '',
@@ -25,6 +28,8 @@ const INITIAL_PATIENT = {
 };
 
 export default function PatientsPage() {
+  const { user } = useAuth();
+  const isStaff = user?.role === 'staff';
   const [patients, setPatients] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [search, setSearch] = useState('');
@@ -56,8 +61,8 @@ export default function PatientsPage() {
 
   useEffect(() => {
     api
-      .get('/auth/staff')
-      .then((staff) => setDoctors(staff.filter((s) => s.role === 'doctor')))
+      .get('/auth/doctors')
+      .then(setDoctors)
       .catch(() => {});
   }, []);
 
@@ -74,6 +79,8 @@ export default function PatientsPage() {
         bloodGroup: form.bloodGroup,
         phone: form.phone,
         email: form.email,
+        createLoginAccount: form.createLoginAccount,
+        accountPassword: form.createLoginAccount ? form.accountPassword : '',
         address: form.address,
         status: form.status,
         assignedDoctor: form.assignedDoctor || undefined,
@@ -112,26 +119,25 @@ export default function PatientsPage() {
   };
 
   return (
-    <div>
-      <div className="toolbar">
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div className="search-box">
-            <Search size={16} color="var(--text-muted)" />
+    <div className="d-grid gap-3">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          <div className="input-group" style={{ width: 280 }}>
+            <span className="input-group-text bg-white">
+              <Search size={16} />
+            </span>
             <input
+              className="form-control"
               placeholder="Search name, MRN, phone..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <select
+            className="form-select"
+            style={{ width: 170 }}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            style={{
-              padding: '9px 12px',
-              borderRadius: 8,
-              border: '1px solid var(--border-strong)',
-              background: '#fff',
-            }}
           >
             <option value="all">All Statuses</option>
             <option value="active">Active</option>
@@ -142,21 +148,23 @@ export default function PatientsPage() {
           </select>
         </div>
 
-        <button type="button" className="btn btn-primary" onClick={() => setShowModal(true)}>
-          <UserPlus size={16} /> Register Patient
-        </button>
+        {isStaff && (
+          <button type="button" className="btn btn-carelink d-inline-flex align-items-center gap-2" onClick={() => setShowModal(true)}>
+            <UserPlus size={16} /> Register Patient & Account
+          </button>
+        )}
       </div>
 
-      {error && <div className="alert-error">{error}</div>}
+      {error && <div className="alert alert-danger mb-0">{error}</div>}
 
-      <div className="card" style={{ padding: 0 }}>
-        <div className="table-wrap">
-          <table>
-            <thead>
+      <div className="card shadow-sm border-0">
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
               <tr>
                 <th>Patient / MRN</th>
                 <th>Age / Sex / Blood</th>
-                <th>Allergies & Conditions</th>
+                <th>Portal Access</th>
                 <th>Attending</th>
                 <th>Status</th>
                 <th>Chart</th>
@@ -165,11 +173,13 @@ export default function PatientsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6}>Loading patients...</td>
+                  <td colSpan={6} className="py-3">
+                    Loading patients...
+                  </td>
                 </tr>
               ) : patients.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
+                  <td colSpan={6} className="text-muted py-3">
                     No matching patient records found.
                   </td>
                 </tr>
@@ -177,32 +187,29 @@ export default function PatientsPage() {
                 patients.map((p) => (
                   <tr key={p._id}>
                     <td>
-                      <div style={{ fontWeight: 700 }}>
+                      <div className="fw-bold">
                         {p.firstName} {p.lastName}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <div className="small text-muted">
                         {p.mrn} • {p.phone}
                       </div>
                     </td>
-                    <td>
+                    <td className="small">
                       {calcAge(p.dateOfBirth)} yrs • {p.gender} • <strong>{p.bloodGroup}</strong>
                     </td>
                     <td>
-                      {p.allergies?.length > 0 && p.allergies[0] !== 'None known' && (
-                        <span className="badge badge-red" style={{ marginRight: 6 }}>
-                          Allergy: {p.allergies.join(', ')}
-                        </span>
+                      {p.userAccount ? (
+                        <span className="badge text-bg-success">Portal Enabled</span>
+                      ) : (
+                        <span className="badge text-bg-secondary">No Portal Login</span>
                       )}
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 3 }}>
-                        {p.chronicConditions?.join(', ') || 'No chronic conditions'}
-                      </div>
                     </td>
-                    <td>{p.assignedDoctor?.name || 'Unassigned'}</td>
+                    <td className="small">{p.assignedDoctor?.name || 'Unassigned'}</td>
                     <td>
                       <StatusBadge status={p.status} />
                     </td>
                     <td>
-                      <Link to={`/patients/${p._id}`} className="btn btn-secondary btn-sm">
+                      <Link to={`/patients/${p._id}`} className="btn btn-sm btn-outline-secondary">
                         Open Chart
                       </Link>
                     </td>
@@ -214,52 +221,55 @@ export default function PatientsPage() {
         </div>
       </div>
 
-      {showModal && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <div className="modal-header">
-              <h3>Register New Patient</h3>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowModal(false)}>
+      {showModal && isStaff && (
+        <div className="modal-backdrop-custom">
+          <div className="modal-panel">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h3 className="h5 fw-bold mb-0">Register Patient & Portal Account</h3>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowModal(false)}>
                 <X size={16} />
               </button>
             </div>
-            <form onSubmit={handleCreate} className="form-grid">
-              <div className="field">
-                <label>First Name *</label>
+            <form onSubmit={handleCreate} className="row g-3">
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">First Name *</label>
                 <input
+                  className="form-control"
                   required
                   value={form.firstName}
                   onChange={(e) => setForm({ ...form, firstName: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Last Name *</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Last Name *</label>
                 <input
+                  className="form-control"
                   required
                   value={form.lastName}
                   onChange={(e) => setForm({ ...form, lastName: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Date of Birth *</label>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">Date of Birth *</label>
                 <input
                   type="date"
+                  className="form-control"
                   required
                   value={form.dateOfBirth}
                   onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Gender *</label>
-                <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">Gender *</label>
+                <select className="form-select" value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
                   <option value="Female">Female</option>
                   <option value="Male">Male</option>
                   <option value="Other">Other</option>
                 </select>
               </div>
-              <div className="field">
-                <label>Blood Group</label>
-                <select value={form.bloodGroup} onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}>
+              <div className="col-md-4">
+                <label className="form-label small fw-semibold">Blood Group</label>
+                <select className="form-select" value={form.bloodGroup} onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}>
                   {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'].map((bg) => (
                     <option key={bg} value={bg}>
                       {bg}
@@ -267,39 +277,77 @@ export default function PatientsPage() {
                   ))}
                 </select>
               </div>
-              <div className="field">
-                <label>Care Status</label>
-                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                  <option value="active">Active</option>
-                  <option value="outpatient">Outpatient</option>
-                  <option value="inpatient">Inpatient</option>
-                  <option value="critical">Critical</option>
-                </select>
-              </div>
-              <div className="field">
-                <label>Phone *</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Phone *</label>
                 <input
+                  className="form-control"
                   required
                   placeholder="(555) 123-4567"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Email</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Care Status</label>
+                <select className="form-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                  <option value="active">Active</option>
+                  <option value="outpatient">Outpatient</option>
+                  <option value="inpatient">Inpatient</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </div>
+
+              <div className="col-12">
+                <div className="form-check">
+                  <input
+                    id="createLoginAccount"
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={form.createLoginAccount}
+                    onChange={(e) => setForm({ ...form, createLoginAccount: e.target.checked })}
+                  />
+                  <label htmlFor="createLoginAccount" className="form-check-label small fw-semibold">
+                    Create Patient Portal Login Account
+                  </label>
+                </div>
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">
+                  Patient Email {form.createLoginAccount ? '*' : ''}
+                </label>
                 <input
                   type="email"
+                  className="form-control"
+                  required={form.createLoginAccount}
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                 />
               </div>
-              <div className="field full">
-                <label>Assigned Attending Physician</label>
+
+              {form.createLoginAccount && (
+                <div className="col-md-6">
+                  <label className="form-label small fw-semibold">Initial Portal Password *</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    required
+                    minLength={6}
+                    placeholder="Minimum 6 characters"
+                    value={form.accountPassword}
+                    onChange={(e) => setForm({ ...form, accountPassword: e.target.value })}
+                  />
+                </div>
+              )}
+
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Assigned Attending Physician</label>
                 <select
+                  className="form-select"
                   value={form.assignedDoctor}
                   onChange={(e) => setForm({ ...form, assignedDoctor: e.target.value })}
                 >
-                  <option value="">Assign to me</option>
+                  <option value="">Select physician...</option>
                   {doctors.map((d) => (
                     <option key={d._id} value={d._id}>
                       {d.name} ({d.specialty || d.department})
@@ -307,60 +355,70 @@ export default function PatientsPage() {
                   ))}
                 </select>
               </div>
-              <div className="field full">
-                <label>Address</label>
-                <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Address</label>
+                <input className="form-control" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
               </div>
-              <div className="field">
-                <label>Allergies (comma separated)</label>
+
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Allergies (comma separated)</label>
                 <input
+                  className="form-control"
                   placeholder="Penicillin, Peanuts"
                   value={form.allergiesText}
                   onChange={(e) => setForm({ ...form, allergiesText: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Chronic Conditions (comma separated)</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Chronic Conditions (comma separated)</label>
                 <input
+                  className="form-control"
                   placeholder="Hypertension, Asthma"
                   value={form.conditionsText}
                   onChange={(e) => setForm({ ...form, conditionsText: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Insurance Provider</label>
+
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Insurance Provider</label>
                 <input
+                  className="form-control"
                   value={form.insuranceProvider}
                   onChange={(e) => setForm({ ...form, insuranceProvider: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Policy Number</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Policy Number</label>
                 <input
+                  className="form-control"
                   value={form.insurancePolicy}
                   onChange={(e) => setForm({ ...form, insurancePolicy: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Emergency Contact Name</label>
+
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Emergency Contact Name</label>
                 <input
+                  className="form-control"
                   value={form.emergencyName}
                   onChange={(e) => setForm({ ...form, emergencyName: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label>Emergency Phone</label>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Emergency Phone</label>
                 <input
+                  className="form-control"
                   value={form.emergencyPhone}
                   onChange={(e) => setForm({ ...form, emergencyPhone: e.target.value })}
                 />
               </div>
 
-              <div className="field full" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>
+              <div className="col-12 d-flex justify-content-end gap-2 pt-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>
+                <button type="submit" className="btn btn-carelink d-inline-flex align-items-center gap-1" disabled={saving}>
                   <Plus size={16} /> {saving ? 'Saving...' : 'Save Patient'}
                 </button>
               </div>
@@ -371,4 +429,3 @@ export default function PatientsPage() {
     </div>
   );
 }
-

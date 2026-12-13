@@ -1,6 +1,7 @@
 const express = require('express');
 const Appointment = require('../models/Appointment');
-const { protect } = require('../middleware/auth');
+const Patient = require('../models/Patient');
+const { protect, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -11,8 +12,17 @@ router.get('/', async (req, res, next) => {
     const { status, patientId, doctorId } = req.query;
     const query = {};
     if (status && status !== 'all') query.status = status;
-    if (patientId) query.patient = patientId;
     if (doctorId) query.doctor = doctorId;
+
+    if (req.user.role === 'patient') {
+      const ownPatient = await Patient.findOne({ userAccount: req.user._id });
+      if (!ownPatient) {
+        return res.json([]);
+      }
+      query.patient = ownPatient._id;
+    } else if (patientId) {
+      query.patient = patientId;
+    }
 
     const appointments = await Appointment.find(query)
       .populate('patient', 'firstName lastName mrn phone status')
@@ -25,7 +35,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', async (req, res, next) => {
+router.post('/', authorize('admin', 'staff', 'doctor'), async (req, res, next) => {
   try {
     const appointment = await Appointment.create({
       ...req.body,
@@ -42,7 +52,7 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-router.put('/:id', async (req, res, next) => {
+router.put('/:id', authorize('admin', 'staff', 'doctor'), async (req, res, next) => {
   try {
     const updated = await Appointment.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
@@ -60,7 +70,7 @@ router.put('/:id', async (req, res, next) => {
   }
 });
 
-router.patch('/:id/status', async (req, res, next) => {
+router.patch('/:id/status', authorize('admin', 'staff', 'doctor'), async (req, res, next) => {
   try {
     const { status } = req.body;
     const updated = await Appointment.findByIdAndUpdate(
@@ -80,7 +90,7 @@ router.patch('/:id/status', async (req, res, next) => {
   }
 });
 
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', authorize('admin', 'staff', 'doctor'), async (req, res, next) => {
   try {
     const deleted = await Appointment.findByIdAndDelete(req.params.id);
     if (!deleted) {
@@ -93,4 +103,3 @@ router.delete('/:id', async (req, res, next) => {
 });
 
 module.exports = router;
-
